@@ -1,8 +1,9 @@
 {
-  "version": "7.6.0",
-  "from": "7.5.0",
+  "version": "7.6.1",
+  "from": "7.6.0",
   "files": {
-    "atlas.py": "b0b3b3bd6bbe9982d8b57539f4cd75906315d68a4fc922bf210836a11552ba1d"
+    "atlas.py": "df16debe6516a9907bc1a4334e0bbb9a70eab902bebfa64d6eaabb140bffa19e",
+    "monitor.py": "fbec24d2a78ba1f9e8f29ab4a2c2a172067242ef01abaa6693670f08fcd342e5"
   },
-  "notes": "Dark dashboard, local start times, searchable scores, archive search and saved games and leagues. Open Scores after restart."
+  "notes": "Open Coverage audit and select Compare fixtures. Check 20 soccer leagues against Football-Data.co.uk. Team enrichment and historical result restoration are optional."
 }
