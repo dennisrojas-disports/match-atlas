@@ -1,9 +1,9 @@
 {
-  "version": "7.2.0",
-  "from": "7.1.0",
+  "version": "7.3.0",
+  "from": "7.2.0",
   "files": {
-    "atlas.py": "e6819f18eb5abd0f883899c8f514d3fb34a569ce747a168accbda1659ff5ca6c",
-    "monitor.py": "f1286969a8faf3c6f60a7f753f0996549df91e9b69d0ec5136123e44221f3f8f"
+    "atlas.py": "2c809fe46b17f564db9b83daa799335b27deb04264dd1ddc9ad27d944620ed38",
+    "monitor.py": "7798a4e75baa07e2060e4fd695fe397985037e811ba2f715b497155cf60d010b"
   },
-  "notes": "NFL and college football, health report, optional background mode. Restart then select Football > Sync football. FCS 2026 partial. Allow 3 GB free."
+  "notes": "NHL and MLB completed games. Restart then open Hockey and enable automatic sync. Leave Atlas running for NHL batches."
 }
