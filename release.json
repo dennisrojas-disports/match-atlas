@@ -1,6 +1,9 @@
 {
-  "version": "7.0.0",
+  "version": "7.1.0",
   "from": "7.0.0",
-  "files": {},
-  "notes": "Initial Match Atlas V7 release channel."
+  "files": {
+    "atlas.py": "d36ddaefc2d48ea22e020a1f242e428fc072b0e2aed214f737625eb53686a4ea",
+    "monitor.py": "68d2cf4d1a84cadc84fcf188ef381ceed528773e492f18352d422398ab09ea6a"
+  },
+  "notes": "NBA and WNBA game logs, team and player box scores, and coverage checks. Restart, then open Basketball and select Sync basketball."
 }
