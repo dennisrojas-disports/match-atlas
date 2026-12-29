@@ -1,9 +1,9 @@
 {
-  "version": "7.4.0",
-  "from": "7.3.4",
+  "version": "7.5.0",
+  "from": "7.4.0",
   "files": {
-    "atlas.py": "e081c4e2671436527febb09ce080d78e0bbbd463872a5f9abebec57d5feb1422",
-    "monitor.py": "135087794381636d3dd5088528bba06e70d082722ce8ea5c1ae90e9b94019253"
+    "atlas.py": "5508871b469802db768bdd0022bc7521b3edb1a900a88ece666b33d2f37a25ca",
+    "monitor.py": "d6c6935efba5590944d5c99e1e8c7050d4627f645866851db60dd5e4f9a3516a"
   },
-  "notes": "Division I men’s and women’s basketball. Open Basketball and enable daily D1 sync. Initial download about 1.2 GB. Covers games between teams in each season’s standings."
+  "notes": "Open Live scores for scores and game details. Open Data gaps to enable targeted basketball and NHL repairs. Feed coverage varies."
 }
