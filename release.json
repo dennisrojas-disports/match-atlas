@@ -1,9 +1,8 @@
 {
-  "version": "7.6.2",
-  "from": "7.6.1",
+  "version": "7.6.3",
+  "from": "7.6.2",
   "files": {
-    "atlas.py": "ebf5c656f49a1ca8287adc641067b6e04e436cb5febee50290d5562aacc79e19",
-    "monitor.py": "b9c15ab76053c30750f1fe8705789f172b91af7e4d591e494b872b0109bb5f82"
+    "monitor.py": "cad18af112e5eab3b73fbfb3c9222ea2bb2419aeb9edd0e04579d5a7b980114c"
   },
-  "notes": "Compare fixtures reads the match database in read-only mode, checks outstanding seasons first and saves reports separately. Run Coverage audit > Compare fixtures."
+  "notes": "Coverage audit > Restore past games and enrich to recover verified repeat fixtures and match EFL club abbreviations. Conflicting scores stay unchanged."
 }
