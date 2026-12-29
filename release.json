@@ -1,8 +1,8 @@
 {
-  "version": "7.6.3",
-  "from": "7.6.2",
+  "version": "7.6.4",
+  "from": "7.6.3",
   "files": {
-    "monitor.py": "cad18af112e5eab3b73fbfb3c9222ea2bb2419aeb9edd0e04579d5a7b980114c"
+    "atlas.py": "23543f3ce0b79bee3236c54dedb88f1cc3b164b11e20ea95d1c52a8e091e187c"
   },
-  "notes": "Coverage audit > Restore past games and enrich to recover verified repeat fixtures and match EFL club abbreviations. Conflicting scores stay unchanged."
+  "notes": "Open NBA Lab for the December 29 pregame test, historical results and NBA coverage. Team-only model. Refresh after games finish to score predictions."
 }
