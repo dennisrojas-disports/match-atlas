@@ -1,9 +1,9 @@
 {
-  "version": "7.3.4",
-  "from": "7.3.3",
+  "version": "7.4.0",
+  "from": "7.3.4",
   "files": {
-    "atlas.py": "a469867ac7dbc246d51e6bce62d88f943a19f0c85c5f3d480cfd5cf9a1a95d7e",
-    "monitor.py": "37ed1c20ae28015c18f603994a0b464487ee9de4c94e7137ced322e054b369ba"
+    "atlas.py": "e081c4e2671436527febb09ce080d78e0bbbd463872a5f9abebec57d5feb1422",
+    "monitor.py": "135087794381636d3dd5088528bba06e70d082722ce8ea5c1ae90e9b94019253"
   },
-  "notes": "Bulk NHL imports via fastRhockey for 2021–22 through early 2023–24, adaptive individual downloads and games per minute. Keep Hockey automatic sync enabled."
+  "notes": "Division I men’s and women’s basketball. Open Basketball and enable daily D1 sync. Initial download about 1.2 GB. Covers games between teams in each season’s standings."
 }
