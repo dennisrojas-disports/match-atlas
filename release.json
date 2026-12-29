@@ -1,9 +1,9 @@
 {
-  "version": "7.1.0",
-  "from": "7.0.0",
+  "version": "7.2.0",
+  "from": "7.1.0",
   "files": {
-    "atlas.py": "d36ddaefc2d48ea22e020a1f242e428fc072b0e2aed214f737625eb53686a4ea",
-    "monitor.py": "68d2cf4d1a84cadc84fcf188ef381ceed528773e492f18352d422398ab09ea6a"
+    "atlas.py": "e6819f18eb5abd0f883899c8f514d3fb34a569ce747a168accbda1659ff5ca6c",
+    "monitor.py": "f1286969a8faf3c6f60a7f753f0996549df91e9b69d0ec5136123e44221f3f8f"
   },
-  "notes": "NBA and WNBA game logs, team and player box scores, and coverage checks. Restart, then open Basketball and select Sync basketball."
+  "notes": "NFL and college football, health report, optional background mode. Restart then select Football > Sync football. FCS 2026 partial. Allow 3 GB free."
 }
