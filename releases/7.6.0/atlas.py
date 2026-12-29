@@ -1,0 +1,518 @@
+import time,sqlite3,json,webbrowser,os,html,csv,io
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from urllib.parse import parse_qs,urlsplit,urlencode
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import monitor,threading
+monitor.init()
+monitor.binit()
+monitor.finit()
+monitor.iinit()
+import sys,subprocess
+bg=os.environ.get('ATLAS_BACKGROUND')=='1'
+import update
+def e(x):return html.escape(str(x if x is not None else '—'))
+def table(head,rows):
+ return '<div><table><tr>'+''.join('<th>'+e(h)+'</th>' for h in head)+'</tr>'+''.join('<tr>'+''.join('<td>'+str(c)+'</td>' for c in row)+'</tr>' for row in rows)+'</table></div>'
+def sel(k,items,v):
+ return '<select name="'+k+'" onchange="this.form.submit()">'+''.join('<option value="'+e(i)+'" '+('selected' if str(i)==v else '')+'>'+e(t)+'</option>' for i,t in items)+'</select>'
+top="""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Match Atlas</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0c1017;color:#edf3fc;color-scheme:dark;font:14px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;--edge:#28313e;--muted:#a4b2c6;--mint:#64e9be}
+aside{position:fixed;inset:0 auto 0 0;width:210px;background:#10161f;border-right:1px solid var(--edge);padding:24px 15px;overflow:auto}
+main{margin-left:210px;padding:0 3vw 70px;max-width:1800px}
+header,.row,.teams,.bar,.brand{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;padding:20px 0;border-bottom:1px solid var(--edge);margin-bottom:28px}
+header form{margin:0;width:min(490px,65%)}header input{width:100%;margin:0}
+a,button,select,input{background:#18212e;color:#d5e1ef;border:1px solid var(--edge);font:inherit;border-radius:9px;padding:9px 13px;display:inline-block;text-decoration:none;max-width:100%;margin:3px 2px}
+button,summary,select{cursor:pointer}button:hover,a:hover,.on{color:var(--mint);background:#173831;border-color:#28594b}
+aside a,.brand,td a,article a{margin:0;background:none;border:0}aside a{display:block;padding:9px 12px;margin:2px 0}aside a i{display:inline-block;width:27px;font-style:normal;font-size:16px}
+.brand{font-size:19px;font-weight:750;letter-spacing:-.6px;padding:0 8px 12px;color:white}
+.brand svg{width:32px}
+small,aside strong{display:block;font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted)}aside strong{margin:25px 12px 8px;color:#8494ab}
+p{color:var(--muted);max-width:100ch;overflow-wrap:anywhere}h1,h2,h3{letter-spacing:-.035em;line-height:1.2}h1{font-size:34px;margin:6px 0}h2{margin:26px 0 13px}form,details{margin:14px 0}
+summary{padding:12px 0;color:var(--mint)}div{overflow:auto}table{background:#131b26;border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{padding:10px 13px;border-bottom:1px solid var(--edge)}th{background:#1c2735;color:#b8c6d9}td a{padding:3px;color:var(--mint)}td b[style]{filter:brightness(2.2)}
+.row{justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}.bar{overflow:auto;white-space:nowrap;padding:3px 0 10px;gap:5px}.bar a{padding:7px 13px;border-radius:24px}
+section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:14px}
+article{background:linear-gradient(120deg,#192331,#141c28);border:1px solid #2a3646;border-radius:15px;padding:12px 16px;min-width:0}
+article:hover{border-color:#547082}article a{display:block;padding:0}article a:hover{background:transparent;color:white}
+article .row{margin:0 0 8px;flex-wrap:nowrap;gap:6px}article small{color:#c3cfdf}
+.star{border:0;background:transparent;color:#aebccd;padding:2px 5px;margin:0;font-size:21px;line-height:1.25}.star[aria-pressed=true]{color:#ffce68}
+.teams{margin:10px 0;font-size:16px;font-weight:600;letter-spacing:-.35px}.teams span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.teams b{font-size:21px;font-variant-numeric:tabular-nums}
+.teams i{width:31px;height:31px;border-radius:10px;display:grid;place-items:center;font:700 10px Arial;color:white;text-shadow:0 1px 3px #000;position:relative}.teams img{position:absolute;background:#e2e8f0;border-radius:9px;padding:2px;width:31px;height:31px;object-fit:contain}
+footer{border-top:1px solid var(--edge);padding-top:10px;font-size:12px;color:var(--muted);margin-top:15px;display:flex;justify-content:space-between;gap:5px}.now{color:var(--mint)}article[data-state=in]{border-color:#32886f}
+#cards article[hidden]{display:none}#filter{width:min(225px,100%)}progress{accent-color:var(--mint)}.thin{color:var(--muted);font-size:12px}
+@media(max-width:800px){aside{position:static;width:100%;padding:10px;display:flex;align-items:center;white-space:nowrap;border-bottom:1px solid var(--edge)}aside strong,aside a i{display:none}.brand{padding:0 8px}.brand svg{width:24px}main{margin:0;padding:0 14px 60px}header{padding:12px 0;margin-bottom:18px}header form{width:100%}header small{display:none}h1{font-size:28px}.row{gap:6px}article{padding:10px 13px}input,select{font-size:16px}}
+#menu{display:none}.controls{display:flex;gap:5px;align-items:center}.controls #filter{min-width:0;flex:1}
+@media(max-width:800px){aside{display:grid;grid-template-columns:1fr auto;padding:10px 14px;gap:3px}#menu{display:block}aside a:not(.brand){display:none}aside.expanded a:not(.brand){display:block;grid-column:1/3}aside.expanded a i{display:inline-block}.controls{width:100%}.controls select{width:116px}.controls input{width:120px}.row>.controls+button{padding:6px 10px;font-size:13px}.teams span{font-size:15px}}
+</style>"""
+import re
+from contextlib import closing
+def shell(q,sport):
+ nav='<aside><a class="brand" href="/"><svg viewBox="0 0 36 36"><path fill="#64e9be" d="M0 31 14 5h8L8 31zm13 0 11-21 12 21h-9l-3-7-4 7z"/></svg>Match Atlas</a><button id="menu" aria-expanded="false" onclick="this.setAttribute(&quot;aria-expanded&quot;,this.parentNode.classList.toggle(&quot;expanded&quot;))">Menu</button>' 
+ for label,items in [('Dashboard',[('◉','Scores','live=all'),('☆','Watchlist','watch=1')]),('Archive',[('◍','Soccer','l=1'),('◈','Football','l=100'),('◉','Basketball','l=103'),('◌','Baseball','l=108'),('◇','Hockey','l=107')]),('Manage',[('▤','Data gaps','gaps=all'),('↻','Coverage & repairs','audit=1'),('↑','Update center','updates=1')])]:
+  nav+='<strong>'+label+'</strong>'
+  for icon,n,param in items:
+   key=param.split('=')[0]
+   active=(not q and key=='live') or (key in q and (key!='l' or n==sport))
+   nav+='<a class="'+('on' if active else '')+'" href="?'+param+'"><i>'+icon+'</i>'+n+'</a>'
+ return top+nav+'<a href="/soccer" target="_blank">Soccer tools ↗</a></aside><main><header><form><input type=search name=find aria-label="Search archive" required minlength=2 maxlength=80 placeholder="Search teams, players or leagues…" value="'+e(q.get('find',''))+'"></form><small>Local database · '+e(update.version)+'</small></header>'
+def saved():
+ with closing(sqlite3.connect('watch.sqlite')) as db:
+  db.execute('create table if not exists pins(k text primary key,n text)')
+  return dict(db.execute('select k,n from pins'))
+def star(k,n,pins):
+ return '<button class="star" aria-label="Watch '+e(n)+'" data-key="'+e(k)+'" data-name="'+e(n)+'" aria-pressed="'+str(k in pins).lower()+'">'+('★' if k in pins else '☆')+'</button>'
+def pin_script():
+ return """<script>document.addEventListener('click',async ev=>{
+ let b=ev.target.closest('.star');if(!b)return;
+ let yes=b.getAttribute('aria-pressed')!='true';b.disabled=true;
+ try{let r=await fetch('/pin',{method:'POST',body:new URLSearchParams({token:'"""+monitor.token+"""',key:b.dataset.key,name:b.dataset.name,save:yes?'1':'0'})});if(!r.ok)throw Error();
+ document.querySelectorAll('.star').forEach(x=>{if(x.dataset.key===b.dataset.key){x.textContent=yes?'★':'☆';x.setAttribute('aria-pressed',yes)}})
+ if(location.search.includes('watch=1'))location.reload()
+ }catch{alert('Could not save watchlist. Reload and retry.')}finally{b.disabled=false}
+})</script>"""
+def card(k,ev,pins,stamp,warn):
+ c=ev['competitions'][0];state=c['status']['type']['state']
+ teams={t['homeAway']:t for t in c['competitors']}
+ uid=str(ev['id']);key=k+':'+uid
+ if uid and not uid.isdigit():raise ValueError()
+ name=' vs '.join(teams[s]['team']['displayName'] for s in ('away','home'))
+ html='<article data-state="'+e(state)+'"><div class="row"><small>'+e(monitor.feeds[k][0])+'</small><span class="'+('now' if state=='in' else 'thin')+'">'+game_status(c)+'</span>'+(star(key,name,pins) if uid else '')+'</div>'
+ url='?live='+k+'&amp;event='+uid
+ if uid:html+='<a href="'+url+'">'
+ for s in ('away','home'):
+  t=teams[s];team=t['team'];color=team.get('color') or '33465b'
+  if not re.fullmatch('[0-9a-fA-F]{6}',color):color='33465b'
+  logo=team.get('logo') or ''
+  img='<img alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" src="'+e(logo)+'">' if logo.startswith('https://a.espncdn.com/') else ''
+  html+='<div class="teams"><i style="background:#'+color+'">'+e((team.get('abbreviation') or team['displayName'])[:3])+img+'</i><span>'+e(team['displayName'])+'</span><b>'+e(t.get('score') if state!='pre' else '–')+'</b></div>'
+ return html+'<footer><time datetime="'+e(ev['date'])+'">'+e(ev['date'][:16])+' UTC</time><span>'+('Cached · ' if warn else '')+time.strftime('%H:%M:%S',time.localtime(stamp))+(' ›' if uid else '')+'</span></footer>'+('</a>' if uid else '')+'</article>'
+def slate(k,date):
+ if k not in monitor.feeds or (date and not re.fullmatch('[0-9]{8}',date)):return []
+ data,stamp,warn=monitor.scoreboard(k,'',date)
+ pins=saved();items=[]
+ for ev in data.get('events',[]):
+  try:
+   state=ev['competitions'][0]['status']['type']['state']
+   items.append([{'in':0,'pre':1}.get(state,2),ev['date'],card(k,ev,pins,stamp,warn)])
+  except (KeyError,TypeError,ValueError,IndexError):continue
+ return [items,str(warn or ('League feed · scores only' if data.get('official') else ''))]
+def dashboard(q):
+ k=q.get('live','all')
+ if k not in monitor.feeds:k='all'
+ pins=saved()
+ day=(monitor.datetime.date.today()-monitor.datetime.timedelta(days=1)).isoformat()
+ yesterday=q.get('date')==day
+ out='<div class="row"><div><small class="now">Game center</small><h1>Scoreboard</h1></div><div><a class="'+('on' if not yesterday else '')+'" href="?live='+k+'">Current slate</a><a class="'+('on' if yesterday else '')+'" href="?live='+k+'&amp;date='+day+'">Yesterday</a></div></div><div class="bar">'
+ for key,label in [('all','All sports')]+[(i,t[0]) for i,t in monitor.feeds.items()]:
+  out+='<a class="'+('on' if key==k else '')+'" href="?live='+key+('&amp;date='+day if yesterday else '')+'">'+label+'</a>'
+ out+='</div><div class="row"><div class="controls"><select id="state" aria-label="Game status"><option value="">All games</option><option value="in">Live now</option><option value="pre">Upcoming</option><option value="post">Final</option></select><input id="filter" placeholder="Filter teams" aria-label="Filter teams"></div><button id="pause">Pause refresh</button></div><p id="note">Loading scores…</p><section id="cards"></section><p id="fault"></p><p>ESPN · Local start times · Refreshes every 30 seconds. League schedules may cover different dates. Select a star to follow a game.</p>'
+ return out+"""<script>
+const codes="""+json.dumps(list(monitor.feeds) if k=='all' else [k])+""", day='"""+(day.replace('-','') if yesterday else '')+"""';
+let paused=false,busy=false,boards={},errors={},n=0;
+const el=id=>document.getElementById(id);
+function filterGames(){
+ let count=0,live=0;
+ for(let a of el('cards').children){
+ if(a.dataset.state=='in')live++;
+ a.hidden=(el('state').value&&a.dataset.state!=el('state').value)||!a.textContent.toLowerCase().includes(el('filter').value.toLowerCase());if(!a.hidden)count++}
+ el('note').textContent=count+' games shown  ·  '+live+' live across selected feeds'+(n?'  ·  Loading '+n+' feeds…':'')+(paused?'  ·  Paused':'')
+}
+function draw(){
+ let all=Object.values(boards).flat().sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1]))
+ el('cards').innerHTML=all.map(a=>a[2]).join('')
+ document.querySelectorAll('time').forEach(t=>t.textContent=new Date(t.dateTime).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))
+ el('fault').textContent=Object.entries(errors).filter(x=>x[1]).map(x=>x.join(' · ')).join(' / ')
+ filterGames()
+}
+async function load(){
+ if(busy||paused||document.hidden)return;busy=true;n=codes.length
+ await Promise.all(codes.map(async k=>{
+ try{let r=await fetch('/slate?k='+k+'&date='+day,{cache:'no-store'});if(!r.ok)throw Error();let [rows,msg]=await r.json();boards[k]=rows;errors[k]=msg}
+ catch{errors[k]='Feed unavailable';boards[k]=[]}
+ n--;if(!paused)draw()
+ }));busy=false
+}
+el('state').onchange=el('filter').oninput=filterGames
+el('pause').onclick=()=>{paused=!paused;el('pause').textContent=paused?'Resume refresh':'Pause refresh';filterGames();if(!paused)load()}
+load();setInterval(load,30000);document.addEventListener('visibilitychange',load)
+</script>"""
+def watch():
+ pins=saved()
+ out='<small>Saved on this computer</small><h1>Watchlist</h1>'
+ for key,n in pins.items():
+  k,uid=key.split(':')
+  url='?l='+uid if k=='league' else '?live='+k+'&amp;event='+uid
+  out+='<p>'+star(key,n,pins)+'<a href="'+url+'">'+e(n)+' ↗</a></p>'
+ return out if pins else out+'<p>Star a game on the scoreboard or a league in search to save it here.</p><a href="/">Browse scores</a>'
+def find(db,text):
+ term=text.strip()[:80]
+ out='<small>Archive search</small><h1>'+e(term)+'</h1>'
+ if len(term)<2:return out+'<p>Enter at least two characters.</p>'
+ pins=saved()
+ pattern='%'+term.replace('!','!!').replace('%','!%').replace('_','!_')+'%'
+ leagues=db.execute("select id,name,sport from leagues where name like ? escape '!' or sport like ? escape '!' order by name",(pattern,pattern)).fetchall()
+ out+='<h3>Leagues</h3>'+(''.join(star('league:'+str(i),n,pins)+'<a href="?l='+str(i)+'">'+e(n)+'</a>' for i,n,s in leagues) or 'No matching leagues')
+ games=db.execute("select g.id,g.league,l.name,day,home,h,a,away from games g join leagues l on g.league=l.id where home like ? escape '!' or away like ? escape '!' order by day desc limit 30",(pattern,pattern)).fetchall()
+ people=db.execute("select distinct g.league,l.name,p.name from player_stats p join games g on g.id=p.game join leagues l on l.id=g.league where p.name like ? escape '!' limit 50",(pattern,)).fetchall()
+ out+='<h3>Players · up to 50 matches</h3>'+(''.join('<a href="?'+e(urlencode(dict(l=i,player=n,y='all')))+'">'+e(n)+' · '+e(l)+'</a>' for i,l,n in people) or 'No matching players')
+ return out+'<h3>Recent team results</h3>'+(table(['Date','League','Home','Score','Away'],[[e(d),e(n),e(h),f'<a href="?l={i}&amp;g={g}&amp;y=all">{x} – {v}</a>',e(a)] for g,i,n,d,h,x,v,a in games]) if games else 'No matching games')
+
+def game_status(c):
+ st=c.get('status',{});t=st.get('type',{})
+ return e(('LIVE · ' if t.get('state')=='in' else '')+(t.get('detail') or t.get('shortDetail') or t.get('description') or 'Unknown'))
+def matchup(c):
+ teams={t['homeAway']:t for t in c['competitors']}
+ def team(s):
+  t=teams[s];return e(t['team']['displayName'])+' <b>'+e(t.get('score','') if c.get('status',{}).get('type',{}).get('state')!='pre' else '')+'</b>'
+ return team('away')+' &nbsp; at &nbsp; '+team('home')
+def details(b):
+ c=b['header']['competitions'][0]
+ out='<article style="margin-top:16px"><small class="now">'+game_status(c)+'</small><h2>'+matchup(c)+'</h2></article>'
+ teams=b.get('boxscore',{}).get('teams',[])
+ if len(teams)==2:
+  stats=[{z.get('label') or z.get('name'):z.get('displayValue') for z in t.get('statistics',[]) if z.get('displayValue') is not None} for t in teams]
+  if stats[0]:out+='<h3>Team comparison</h3>'+table(['Metric']+[t['team'].get('displayName','Team') for t in teams],[[e(key),e(stats[0][key]),e(stats[1].get(key))] for key in stats[0]])
+ groups={}
+ for team,group,p,d in monitor.boxlines(b):
+  name=p['athlete'].get('displayName')
+  role='Starter' if p.get('starter') else ''
+  if c['status']['type']['state']=='in' and p.get('onCourt') is True:role+=' · On court'
+  groups.setdefault((team['displayName'],group),[]).append((name,role,d))
+ for t in b.get('rosters',[]):
+  for p in t.get('roster',[]):
+   role='Starter' if p.get('starter') else 'Reserve'
+   if p.get('subbedIn'):role+=' · Entered'
+   if p.get('subbedOut'):role+=' · Off'
+   d={z['abbreviation']:z.get('displayValue') for z in p.get('stats',[]) if z.get('abbreviation')}
+   groups.setdefault((t['team']['displayName'],t.get('formation','')),[]).append((p['athlete']['displayName'],role,d))
+ if not groups:out+='<p>Player data unavailable for this event.</p>'
+ for (team,group),lines in groups.items():
+  keys=list(dict.fromkeys(k for _,_,d in lines for k in d))
+  out+='<h3>'+e(team)+' · '+e(group)+'</h3>'+table(['Player','Role']+keys,[[e(n),e(r)]+[e(d.get(k)) for k in keys] for n,r,d in lines])
+ events=b.get('keyEvents') or b.get('plays') or []
+ if events:out+='<h3>Latest events</h3>'+table(['Period','Clock','Event'],[[e(z.get('period',{}).get('number')),e(z.get('clock',{}).get('displayValue')),e(z.get('text') or z.get('type',{}).get('text'))] for z in reversed(events[-30:])])
+ return out
+def livepage(q):
+ k=q.get('live');uid=q.get('event','')
+ if k not in monitor.feeds or not re.fullmatch('[0-9]{5,14}',uid):return '<p>Invalid event.</p>'
+ b,stamp,warning=monitor.scoreboard(k,uid)
+ if not b:return '<p>Game unavailable · '+e(warning)+'</p>'
+ try:
+  c=b['header']['competitions'][0]
+  active=c['status']['type']['state']!='post'
+  names=' vs '.join(t['team']['displayName'] for t in c['competitors'])
+  out='<div class="row"><small>'+e(monitor.feeds[k][0])+' · '+e(time.strftime('%b %d, %H:%M:%S',time.localtime(stamp)))+'</small>'+star(k+':'+uid,names,saved())+'</div>'
+  if active:
+   if 'hold' not in q:out+='<meta http-equiv="refresh" content="30">'
+   out+='<a href="?live='+k+'&amp;event='+uid+('&amp;hold=1">Pause refresh' if 'hold' not in q else '">Resume refresh')+'</a>'
+  if warning:out+='<p>'+e(warning)+'</p>'
+  return out+details(b)
+ except (KeyError,IndexError,TypeError,AttributeError):return '<p>Incomplete game data.</p>'
+def gapview(db,q,action):
+ out='<h2>Player and team coverage</h2>'+action('mend','Retry up to 100 games')+ (action('stopmend','Disable automatic repairs') if monitor.Path('repairs.enabled').exists() else action('automend','Enable automatic repairs'))
+ out+='<p>'+e(monitor.repair_status)+'</p><p>Checks both team records and minimum player counts for stored games. This does not verify the full schedule. Targeted retries use ESPN summaries for basketball and NHL game reports. Other sports use their existing sync tools. Automatic retries revisit each game after seven days.</p>'
+ if monitor.repair_guard.locked():out+='<meta http-equiv="refresh" content="12">'
+ notes=dict(db.execute('select game,note from attempts')) if db.execute("select 1 from sqlite_master where name='attempts'").fetchone() else {}
+ report=[]
+ for i,n,num in db.execute("select l.id,l.name,count(*) from leagues l join games g on l.id=g.league group by l.id order by l.sport,l.name"):
+  if q['gaps']!='all' and str(i)!=q['gaps']:continue
+  gaps=monitor.missing(db,i);pct=100*(num-len(gaps))/num
+  color='#076446' if pct>=99.5 else '#926100' if pct>=95 else '#ab2323'
+  report.append(['<a href="?gaps='+str(i)+'">'+e(n)+'</a>',num,len(gaps),f'<b style="color:{color}">{pct:.2f}%</b>'])
+  if q['gaps']!='all':
+   off=min(len(gaps),int(q.get('offset','0'))) if monitor.re.fullmatch('[0-9]{1,7}',q.get('offset','0')) else 0
+   minimum=16 if i==107 else 9 if i==108 else 5 if 103<=i<=106 else 11 if i<100 else 1
+   out+=f'<p><a href="?gaps=all">All leagues</a> · {e(n)} · minimum {minimum} players per side and two team records</p>'
+   out+=table(['Date','Game','Home players','Away players','Teams','Last retry'],[[e(d),f'<a href="?l={i}&amp;g={g}&amp;y=all">'+e(h+' vs '+a)+'</a>',ph,pa,nt,e(notes.get(g))] for g,_,d,h,a,x,y,s,ph,pa,nt in gaps[off:off+100]])
+   if off+100<len(gaps):out+=f'<a href="?gaps={i}&amp;offset={off+100}">Next 100</a>'
+ return out+table(['League','Stored games','Gaps','Coverage'],report)
+
+class App(BaseHTTPRequestHandler):
+ def reply(self,b,t='text/html; charset=utf-8'):
+  self.send_response(200);self.send_header('Content-Type',t);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+ def do_POST(self):
+  if self.path not in ('/check','/software','/pin') or self.headers.get('Host')!='127.0.0.1:'+str(self.server.server_port):return self.send_error(403)
+  q=parse_qs(self.rfile.read(min(4096,int(self.headers.get('Content-Length',0)))).decode())
+  if q.get('token')!=[monitor.token]:return self.send_error(403)
+  if self.path=='/pin':
+   k=q.get('key',[''])[0];n=q.get('name',[''])[0][:200]
+   if not re.fullmatch('[a-z]{2,10}:[0-9]{1,14}',k) or not n:return self.send_error(400)
+   saved()
+   with closing(sqlite3.connect('watch.sqlite')) as db,db:
+    if q.get('save')==['1']:db.execute('insert or replace into pins values(?,?)',(k,n))
+    else:db.execute('delete from pins where k=?',(k,))
+   return self.reply(b'ok')
+  v=q.get('action',[''])[0]
+  if v in ('mend','automend','stopmend'):
+   if v=='stopmend':monitor.Path('repairs.enabled').unlink(missing_ok=True)
+   else:
+    if v=='automend':monitor.Path('repairs.enabled').touch()
+    threading.Thread(target=monitor.repairs,args=(v=='automend',),daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?gaps=all');self.end_headers();return
+  if v=='background':
+   monitor.Path('background.enabled').touch()
+   self.send_response(303);self.send_header('Location','/?updates=1');self.end_headers();return
+  if v=='foreground':
+   monitor.Path('background.enabled').unlink(missing_ok=True)
+   self.send_response(303);self.send_header('Location','/?updates=1');self.end_headers();return
+  if v=='quit':
+   if monitor.lock.locked() or update.guard.locked():return self.reply(b'Busy. Finish the sync or update before quitting.')
+   self.reply(b'Match Atlas stopped. Reopen using Match Atlas.command.')
+   threading.Thread(target=self.server.shutdown).start();return
+  if v in ('isync','iauto','ioff'):
+   if v=='ioff':monitor.Path('ice.enabled').unlink(missing_ok=True)
+   else:
+    if v=='iauto':monitor.Path('ice.enabled').touch()
+    threading.Thread(target=monitor.ice,daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?l=107');self.end_headers();return
+  if v in ('fsync','fauto','foff'):
+   if v=='foff':monitor.Path('football.enabled').unlink(missing_ok=True)
+   else:
+    if v=='fauto':monitor.Path('football.enabled').touch()
+    threading.Thread(target=monitor.football,daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?l=100');self.end_headers();return
+  if v in ('d1','dauto','doff'):
+   if v=='doff':monitor.Path('d1.enabled').unlink(missing_ok=True)
+   else:
+    if v=='dauto':monitor.Path('d1.enabled').touch()
+    threading.Thread(target=monitor.d1sync,args=(v=='d1',),daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?l=105');self.end_headers();return
+  if v in ('hoops','bauto','boff'):
+   if v=='boff':monitor.Path('basket.enabled').unlink(missing_ok=True)
+   else:
+    if v=='bauto':monitor.Path('basket.enabled').touch()
+    threading.Thread(target=monitor.basketball,daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?l=103');self.end_headers();return
+  if self.path=='/software':
+   if v not in ('manual','instant','check','auto','off','local','backup','rollback'):return self.send_error(400)
+   threading.Thread(target=update.task,args=(v,),daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?updates=1');self.end_headers();return
+  if v=='off':monitor.Path('daily.enabled').unlink(missing_ok=True)
+  else:
+   if v=='daily':monitor.Path('daily.enabled').touch()
+   threading.Thread(target=monitor.run,args=({int(v)} if v.isdigit() else set(range(76)),),daemon=True).start()
+  self.send_response(303);self.send_header('Location','/?audit=1');self.end_headers()
+ def do_GET(self):
+  u=urlsplit(self.path)
+  if u.path=='/slate':
+   args=parse_qs(u.query)
+   return self.reply(json.dumps(slate(args.get('k',[''])[0],args.get('date',[''])[0])).encode(),'application/json')
+  if u.path=='/soccer':return self.reply(open('Soccer.html','rb').read())
+  if u.path!='/':return self.send_error(404)
+  db=sqlite3.connect('file:atlas.sqlite?mode=ro',uri=True)
+  try:self.render(db,{k:v[0] for k,v in parse_qs(u.query).items()})
+  finally:db.close()
+ def render(self,db,q):
+  def rows(sql,*args):return db.execute(sql,args).fetchall()
+  lid=q.get('l','1');lg=rows('select sport,name from leagues where id=?',lid)
+  if not lg:return self.send_error(400)
+  sport,name=lg[0]
+  def link(label,**opts):return '<a href="?'+e(urlencode(dict(q,**opts)))+'">'+e(label)+'</a>'
+  page=shell(q,sport)+pin_script()
+  if not q or ('live' in q and not q.get('event')):return self.reply((page+dashboard(q)).encode())
+  if 'find' in q:return self.reply((page+find(db,q['find'])).encode())
+  if 'watch' in q:return self.reply((page+watch()).encode())
+  def action(v,label):
+   return '<form method="post" action="/check" style="display:inline"><input type=hidden name=token value="'+monitor.token+'"><button name=action value="'+str(v)+'">'+label+'</button></form>'
+  if bg and q.get('updates'):page+=action('quit','Quit Match Atlas')
+  if q.get('live'):return self.reply((page+'<a href="?live=all">← Scoreboard</a>'+livepage(q)).encode())
+  if q.get('gaps'):return self.reply((page+gapview(db,q,action)).encode())
+  if q.get('updates'):
+   on=monitor.Path('background.enabled').exists()
+   page+='<h2>Run without Terminal</h2><p>'+('Currently detached' if bg else 'Currently attached to Terminal')+' · Changes take effect on next restart. No login item. Bookmark the local address while running. Use Quit Match Atlas before restarting.</p>'+action('foreground' if on else 'background','Disable background mode' if on else 'Enable background mode')
+   return self.reply((page+update.page()).encode())
+  if not q.get('audit'):page+='<details'+(' open' if monitor.ice_busy or monitor.football_busy or monitor.dguard.locked() or monitor.bstatus.startswith('Importing') else '')+'><summary>Sync and coverage · '+e(sport)+'</summary>'
+  if sport in ('Hockey','Baseball') or q.get('audit'):
+   auto=monitor.Path('ice.enabled').exists()
+   page+='<h2>NHL and MLB</h2>'+action('isync','Sync or resume NHL and MLB')+action('ioff' if auto else 'iauto','Disable automatic sync' if auto else 'Enable automatic sync')+link('Refresh status')+'<p>'+e(monitor.ice_state)+'</p><p>Completed games only. NHL seasons use the starting year. Sync checks fastRhockey archives for 2021–22 through early 2023–24. Bulk reports cover participating players and may omit unused goalies or shifts. Each batch also checks up to 100 individual NHL reports. Automatic sync continues in batches while open, retries interruptions after 10 minutes and checks schedules daily. MLB uses 2021–26 archives. B_ means batting, P_ pitching, IPOUTS counts outs. G1 and G2 mark doubleheaders.</p>'
+   page+='<p>The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".</p><p>NHL data from NHL game reports and schedules.</p>'
+   if monitor.ice_busy and not q.get('g'):page+='<meta http-equiv="refresh" content="15">'
+   checks={(k,y):(dt,issue) for k,y,dt,issue in rows('select * from ice_health')}
+   report=[]
+   for i,n in [(107,'NHL'),(108,'MLB')]:
+    for y in range(2026,2020,-1):
+     cnt,latest,pl=rows('select count(*),max(day),sum(exists(select 1 from player_stats where game=g.id)) from games g where league=? and season=?',i,str(y))[0]
+     dt,issue=checks.get((n,y),('Pending',''))
+     report.append(['<a href="/?l='+str(i)+'&amp;y='+str(y)+'">'+n+' '+str(y)+'</a>',cnt,e(latest),cnt-(pl or 0),e(dt),e(issue or '—')])
+   total=rows('select count(*) from games where league=107')[0][0]
+   if total:
+    left=rows('select count(*) from ('+monitor.NHL_PENDING+')')[0][0]
+    page+=f'<progress style="width:100%" max="{total}" value="{total-left}"></progress><p>NHL reports · {total-left:,} / {total:,} ({100*(total-left)/total:.1f}%) · {left:,} pending</p>'
+   page+='<details><summary>NHL and MLB coverage</summary>'+table(['Season','Games','Latest','Missing players','Checked','Warnings'],report)+'</details>'
+  if sport=='Football' or q.get('audit'):
+   auto=monitor.Path('football.enabled').exists()
+   page+='<h2>Football · 2021–26</h2>'+action('fsync','Sync football')+action('foff' if auto else 'fauto','Disable daily football sync' if auto else 'Enable daily football sync')+link('Refresh status')+'<p>'+e(monitor.football_state)+'</p><p>First sync downloads roughly 460 MB. Allow 3 GB free for data and backups. Daily sync checks 2026 while running. FBS vs FCS appears under FBS. FCS 2026 is partial. College lines are recorded play counts, not official box scores. Blank means unavailable or no recorded event.</p>'
+   if monitor.football_busy and not q.get('g'):page+='<meta http-equiv="refresh" content="15">'
+   checks={(k,y):(dt,issue) for k,y,dt,issue in rows('select * from football_health')}
+   report=[]
+   for i,n in [(100,'NFL'),(101,'FBS'),(102,'FCS')]:
+    for y in range(2026,2020,-1):
+     cnt,latest,pl,ev=rows('select count(*),max(day),sum(exists(select 1 from player_stats where game=g.id)),sum(exists(select 1 from plays where game=g.id)) from games g where league=? and season=?',i,str(y))[0]
+     dt,issue=checks.get(('nfl' if i==100 else 'college',y),('Pending',''))
+     if i==101:issue=issue.replace('2026 FCS partial','')
+     report.append(['<a href="/?l='+str(i)+'&amp;y='+str(y)+'">'+n+' '+str(y)+'</a>',cnt,e(latest),pl or 0,ev or 0,e(dt),e(issue or ('Review gaps' if cnt and (pl!=cnt or ev!=cnt) else '—'))])
+   page+='<details '+('open' if q.get('audit') else '')+'><summary>Football coverage and source warnings</summary>'+table(['League','Games','Latest','With players','With plays','Last attempt','Review'],report)+'</details>'
+  if sport=='Basketball' or q.get('audit'):
+   enabled=monitor.Path('d1.enabled').exists()
+   page+='<h2>Division I basketball</h2><a href="?l=105">D1 Men</a><a href="?l=106">D1 Women</a>'+action('d1','Sync D1')+action('doff' if enabled else 'dauto','Disable daily D1 sync' if enabled else 'Enable daily D1 sync')+link('Refresh status')+'<p>'+e(monitor.dstatus)+'</p>'
+   if monitor.dguard.locked() and not q.get('g'):page+='<meta http-equiv="refresh" content="15">'
+   report=[]
+   for i,title in [(105,'Men'),(106,'Women')]:
+    for yr in range(2027,2021,-1):
+     season=str(yr-1)+'-'+str(yr)[2:]
+     num,latest,partial=rows("select count(*),max(day),sum((select count(distinct side) from player_stats where game=g.id)<2) from games g where league=? and season=?",i,season)[0]
+     ch=rows('select checked,issue from hoops where league=? and year=?',i,yr)
+     pct=100*(num-partial)/num if num else 0
+     color='#076446' if pct>=99.5 else '#926100' if pct>=95 else '#ab2323'
+     report.append(['<a href="?l='+str(i)+'&amp;y='+season+'">'+title+' '+season+'</a>',num,e(latest),partial or 0,(f'<b style="color:{color}">{pct:.2f}%</b>' if num else '—'),e(ch[0][0]) if ch else 'Pending',e(ch[0][1] or 'Imported') if ch else 'Not synced'])
+   page+='<details><summary>D1 coverage and missing player stats</summary>'+table(['Season','Games','Latest','Incomplete games','Coverage','Checked','Review'],report)+'</details><p>SportsDataverse · ESPN. Both teams must appear in that season’s standings. About 1.2 GB for the initial download. Player totals flags count team lines withheld when fewer than five players qualify or points disagree. Enable automatic repairs in Data gaps for individual retries. Review shows the last archive check. Completed games only.</p>'
+  if lid in ('103','104') or q.get('audit'):
+   auto=monitor.Path('basket.enabled').exists()
+   page+='<h2>NBA & WNBA</h2>'+action('hoops','Sync basketball')+action('boff' if auto else 'bauto','Disable daily basketball sync' if auto else 'Enable daily basketball sync')+'<a href="?l='+lid+'">Refresh status</a><p>'+e(monitor.bstatus)+'</p>'
+   if monitor.bstatus.startswith('Importing') and not q.get('g'):page+='<meta http-equiv="refresh" content="12">'
+   report=[]
+   for i,(code,last) in monitor.basket.items():
+    for yr in range(last,last-6,-1):
+     season=str(yr) if i==104 else str(yr-1)+'-'+str(yr)[2:]
+     num,latest=rows('select count(*),max(day) from games where league=? and season=?',i,season)[0]
+     ch=rows('select checked,issue from hoops where league=? and year=?',i,yr)
+     report.append(['<a href="?l='+str(i)+'&amp;y='+season+'">'+code.upper()+' '+season+'</a>',num,e(latest),e(ch[0][0]) if ch else 'Pending',e(ch[0][1] or 'Imported') if ch else 'Not synced'])
+   page+='<details '+('open' if q.get('audit') else '')+'><summary>Basketball coverage · 12 seasons</summary>'+table(['Season','Games','Latest','Checked','Status'],report)+'</details><p>SportsDataverse · ESPN seasonal box scores. First sync downloads both leagues. Daily sync updates the latest season of each while open. Failed player totals are withheld. No live play-by-play.</p>'
+  if q.get('audit'):
+   totals=rows('''select l.sport,l.name,count(g.id),max(g.day),sum(exists(select 1 from player_stats where game=g.id)),sum((select count(*) from team_stats where game=g.id and stats!='{}')=2),sum(coalesce(length(g.home)+length(g.away)+length(g.source)+32,0)) from leagues l left join games g on g.league=l.id group by l.id order by l.sport,l.name''')
+   storage=dict(rows('''select sport,sum(bytes) from (select league,sum(length(cast(stats as blob))+length(name)) bytes from player_stats p join games g on p.game=g.id group by league union all select league,sum(length(stats)) from team_stats p join games g on p.game=g.id group by league union all select league,sum(length(data)) from plays p join games g on p.game=g.id group by league) a join leagues l on l.id=a.league group by sport'''))
+   page+='<h2>Database health</h2><p>SQLite · %.1f MiB · estimated statistics and play storage by sport</p>'%(os.path.getsize('atlas.sqlite')/1048576)+table(['Sport','Stats & plays (MiB)'],[[e(t),round(storage.get(t,0)/1048576,2)]for t in sorted(set(r[0] for r in totals))])
+   page+='<details><summary>All leagues · share of stored games with records</summary><p>Presence of data does not guarantee complete schedules or full rosters.</p>'+table(['Sport','League','Games','Latest','Both team records','Any players'],[[e(t),e(n),cnt,e(dt),str(round(100*ts/cnt,1))+'%' if cnt else '—',str(round(100*ps/cnt,1))+'%' if cnt else '—']for t,n,cnt,dt,ps,ts,_ in totals])+'</details>'
+   enabled=monitor.Path('daily.enabled').exists()
+   page+='<h2>Coverage by season</h2>'+action('all','Check and repair 58 feeds')+action('off' if enabled else 'daily','Disable daily checks' if enabled else 'Enable daily checks')+'<a href="/?audit=1">Reload status</a><p>Daily checks run while the app is open. Repairs fill missing data from matching fixtures. Conflicting scores and dates require review. Counts flag possible gaps, including matches with fewer than 11 player records on either side. An archived competition has no automatic source check.</p>'
+   if monitor.lock.locked():page+='<meta http-equiv="refresh" content="8">'
+   checks={i:(dt,latest,fixed,issue) for i,dt,latest,fixed,issue in rows('select * from checks')}
+   summary=rows('''with team as (select game,count(*) n from team_stats where stats!='{}' group by game),
+   players as (select game,sum(side='H') h,sum(side='A') a from player_stats group by game)
+   select league,season,count(*),max(day),sum(day is null),sum(coalesce(team.n,0)<2),sum(coalesce(players.h,0)<11 or coalesce(players.a,0)<11) from games left join team on team.game=games.id left join players on players.game=games.id where league<76 group by league,season order by season desc''')
+   items=[];warnings=0
+   for i,n in rows('select id,name from leagues where id<76 order by name'):
+    seasons=[r for r in summary if r[0]==i][:6]
+    if n in monitor.sources and i not in (5,6,9,13,16,21,25,37,38,39,45):
+     years=[str(k) if monitor.sources[n][1]=='2026' else str(k)+'-'+str(k+1)[-2:] for k in range(2021,2027)]
+     missing=[y for y in years if y not in {r[1] for r in seasons}]
+     if missing:
+      warnings+=1
+      items.append([e(n),'Missing years',0,'—',e(', '.join(missing)),'Historical import needed'])
+    for j,(_,y,count,end,undated,t,p) in enumerate(seasons):
+     dt,latest,fixed,issue=checks.get(i,('Never',None,0,''))
+     notes=[]
+     if t:notes.append(str(t)+' team gaps')
+     if p:notes.append(str(p)+' roster gaps')
+     if undated:notes.append(str(undated)+' undated')
+     mapped=n in monitor.sources and monitor.sources[n][1]==y
+     if mapped and issue:notes.append(issue)
+     warnings+=bool(notes)
+     items.append(['<a href="/?l='+str(i)+'&amp;y='+e(y)+'">'+e(n)+'</a>',e(y),count,e(end),e(' · '.join(notes) or 'Basic checks passed'),e(dt+' · '+str(fixed)+' fixes')+action(i,'Retry') if mapped else 'Archive'])
+   page+='<h3>'+str(warnings)+' season rows with possible gaps</h3><p>Latest six available seasons per competition. Missing-year checks cover selected annual leagues only. A basic pass checks dates and record counts only. Unplayed or postponed games cannot be identified from results alone.</p>'+table(['Competition','Season','Games','Last score','Review','Local check'],items)
+   return self.reply(page.encode())
+  page+='</details>'
+  leagues=rows('select l.id,l.name,count(g.id) from leagues l left join games g on g.league=l.id where sport=? group by l.id order by l.name',sport)
+  page+='<form>'+sel('l',[(i,n+' · '+(str(c) if c else 'Pending')) for i,n,c in leagues],lid)+'</form>'
+  seasons=[x[0] for x in rows('select distinct season from games where league=? order by season desc',lid)]
+  if not seasons:return self.reply((page+'<h2>'+e(name)+'</h2><p>No games imported yet.</p>').encode())
+  y=q.get('y','recent');team=q.get('team','');player=q.get('player','')
+  page+='<form><input type=hidden name=l value="'+e(lid)+'">'+sel('y',[('recent','Latest 6 available seasons'),('all','All archived seasons')]+[(x,x) for x in seasons],y)+'<input name=team placeholder="Team or abbreviation" value="'+e(team)+'">'
+  if sport in ('Soccer','Basketball','Football','Hockey','Baseball'):page+='<input name=player placeholder="Player name" value="'+e(player)+'">'
+  page+='<button>Search</button> <a href="?l='+e(lid)+'">Reset</a></form>'
+  where=' from games g where league=?';args=[lid]
+  if y!='all':
+   ys=seasons[:6] if y=='recent' else [y];where+=' and season in ('+','.join('?'*len(ys))+')';args+=ys
+  if team:where+=' and (home like ? or away like ?)';args+=['%'+team+'%']*2
+  if player:where+=' and exists(select 1 from player_stats p where p.game=g.id and p.name like ?)';args+=['%'+player+'%']
+  sql='select id,day,season,home,h,a,away,source'+where+' order by day desc,id desc'
+  if q.get('csv'):
+   buf=io.StringIO();w=csv.writer(buf);w.writerow('id date season home home_score away_score away source'.split());w.writerows(rows(sql,*args));return self.reply(buf.getvalue().encode('utf-8-sig'),'text/csv')
+  count,start,end=rows('select count(*),min(day),max(day)'+where,*args)[0]
+  if sport=='Soccer':
+   gaps=rows('select count(*) from (select id'+where+''') a where (select count(*) from team_stats where game=a.id and stats!='{}')<2 or (select count(*) from player_stats where game=a.id and side='H')<11 or (select count(*) from player_stats where game=a.id and side='A')<11''',*args)[0][0]
+   if gaps:page+='<p style="color:#944515">Review · '+str(gaps)+' games in this selection have partial or missing team or player records.</p>'
+   if name in monitor.sources:page+=action(lid,'Check current feed · '+monitor.sources[name][1])
+  page+='<h2>'+star('league:'+lid,name,saved())+e(name)+' · '+format(count,',')+' games</h2><p>'+e(start)+' — '+e(end)+' · Coverage may have gaps. '+link('Export CSV',csv=1)+'</p>'
+  game=q.get('g');match=rows('select day,home,h,a,away from games where league=? and id=?',lid,game)
+  if match:
+   day,h,x,y,a=match[0];page+=link('Back to results',g='')+'<h2>'+e(h)+' '+str(x)+' – '+str(y)+' '+e(a)+'</h2>'+e(day)
+   stats={s:json.loads(v) for s,v in rows('select side,stats from team_stats where game=?',game)}
+   if not stats:page+='<p>Score only. No detailed stats available.</p>'
+   else:page+=table([h,'Metric',a],[[e(stats.get('H',{}).get(k)),e(k),e(stats.get('A',{}).get(k))] for k in dict.fromkeys(k for z in stats.values() for k in z)])
+   if sport=='Football':
+    events=rows('select data from plays where game=?',game)
+    if events:page+='<details><summary>Recorded plays</summary>'+table(['Q','Clock','Offense','Down','To go','Yards to goal','Event'],[[e(x) for x in line] for line in json.loads(monitor.gzip.decompress(events[0][0]))])+'</details>'
+    page+='<p>NFL · nflverse. Depth values with dates reflect that snapshot, not game-day roles. College · cfbfastR and SportsDataverse. RZ counts recorded events inside the 20. College statistics are approximate. Missing categories are not zeros.</p>'
+   for side,t in [('H',h),('A',a)]:
+    ps=rows('select name,stats from player_stats where game=? and side=?',game,side)
+    keys='Position Starter Minutes Goals Assists Shots SOT Yellow Red Saves'.split()
+    if sport in ('Basketball','Football','Hockey','Baseball'):keys=[]
+    keys=list(dict.fromkeys(keys+[k for _,z in ps for k in json.loads(z)]))
+    if sport=='Basketball' and not ps:page+='<p>'+e(t)+' · Player box score missing or failed validation.</p>'
+    if ps:page+='<h3>'+e(t)+'</h3>'+table(['Player']+keys,[[link(n,player=n,g='',team='',p=0)]+[e(json.loads(z).get(k)) for k in keys] for n,z in ps])
+  else:
+   off=max(0,min(count,int(q.get('p','0')[:7]) if q.get('p','0')[:7].isdecimal() else 0))
+   if player and sport in ('Basketball','Football','Hockey','Baseball'):
+    log=rows('select g.day,g.home,g.away,z.side,z.name,z.stats from games g join player_stats z on z.game=g.id '+where.split(' games g ')[1]+' and z.name like ? order by g.day desc limit 20',*args,'%'+player+'%')
+    metrics=['Min','PTS','REB','AST','3PM','STL','BLK','TO']
+    if sport=='Hockey':metrics='toi goals assists points sog hits blockedShots saves goalsAgainst'.split()
+    if sport=='Baseball':metrics='B_AB B_R B_H B_HR B_RBI B_SB P_IPOUTS P_ER P_K'.split()
+    if sport=='Football':metrics='Cmp Att PassY PassTD Carries RushY Targets Rec RecY Solo Sacks'.split()
+    page+='<h3>Latest 20 matching player lines</h3>'+table(['Date','Player','Team','Opponent']+metrics,[[e(d),e(n),e(h if side=='H' else a),e(a if side=='H' else h)]+[e(json.loads(z).get(k)) for k in metrics] for d,h,a,side,n,z in log])
+   page+=table(['Date','Season','Home','Score','Away','Source'],[[e(d),e(y),e(h),link(str(x)+' – '+str(v),g=i),e(a),e(s)] for i,d,y,h,x,v,a,s in rows(sql+' limit 30 offset ?',*args,off)])
+   if off:page+=link('Previous',p=max(0,off-30))
+   if off+30<count:page+=link('Next',p=off+30)
+  self.reply((page+'<p>V7 stores repairs in SQLite. V4 tools remain separate. Sources and credits in README.txt.</p>').encode())
+supervisor="""
+import os,sys,subprocess,time,shutil
+from pathlib import Path
+ready=Path('restart.ready')
+ready.unlink(missing_ok=True)
+if Path('previous').exists():shutil.rmtree('previous')
+Path('app').rename('previous')
+try:
+ Path('pending').rename('app')
+ p=subprocess.Popen([sys.executable,'app/atlas.py'])
+ for _ in range(600):
+  if ready.exists():
+   ready.unlink(missing_ok=True)
+   sys.exit(p.wait())
+  if p.poll() is not None:break
+  time.sleep(.1)
+ if p.poll() is None:
+  p.kill();p.wait()
+except Exception as e:print(e,flush=True)
+if Path('app').exists():Path('app').rename('failed-'+str(time.time_ns()))
+Path('previous').rename('app')
+Path('auto.enabled').unlink(missing_ok=True)
+with open('history.txt','a') as f:print('Startup failed. Previous software restored. Daily checks paused.',file=f)
+os.execv(sys.executable,[sys.executable,'app/atlas.py'])
+"""
+def restart():
+ time.sleep(1)
+ server.shutdown()
+ server.server_close()
+ os.environ['ATLAS_RESTART_PORT']=str(server.server_port)
+ os.execv(sys.executable,[sys.executable,'-c',supervisor])
+if __name__=='__main__':
+ port=int(os.environ.pop('ATLAS_RESTART_PORT','0'))
+ if not port and not bg and monitor.Path('background.enabled').exists():
+  with open('background.log','a') as dest:
+   subprocess.Popen([sys.executable,'-c','import time,sys,os;time.sleep(2);os.execv(sys.executable,[sys.executable,"launch.py"])'],env=dict(os.environ,ATLAS_BACKGROUND='1'),start_new_session=True,stdin=subprocess.DEVNULL,stdout=dest,stderr=dest)
+  print('Opening Match Atlas in background. Use Quit Match Atlas in your browser to stop.');sys.exit(0)
+ server=ThreadingHTTPServer(('127.0.0.1',port),App)
+ update.restart=restart
+ threading.Thread(target=monitor.repair_daily,daemon=True).start()
+ threading.Thread(target=monitor.d1daily,daemon=True).start()
+ threading.Thread(target=monitor.idaily,daemon=True).start()
+ threading.Thread(target=monitor.fdaily,daemon=True).start()
+ threading.Thread(target=update.daily,daemon=True).start()
+ threading.Thread(target=monitor.bdaily,daemon=True).start()
+ threading.Thread(target=monitor.schedule,daemon=True).start()
+ url='http://127.0.0.1:'+str(server.server_port)
+ monitor.Path('local-address.txt').write_text(url);print(url,flush=True); 
+ if port:monitor.Path('restart.ready').touch()
+ else:webbrowser.open(url)
+ server.serve_forever()
+ if update.guard.locked():threading.Event().wait()
