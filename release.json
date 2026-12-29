@@ -1,9 +1,9 @@
 {
-  "version": "7.6.1",
-  "from": "7.6.0",
+  "version": "7.6.2",
+  "from": "7.6.1",
   "files": {
-    "atlas.py": "df16debe6516a9907bc1a4334e0bbb9a70eab902bebfa64d6eaabb140bffa19e",
-    "monitor.py": "fbec24d2a78ba1f9e8f29ab4a2c2a172067242ef01abaa6693670f08fcd342e5"
+    "atlas.py": "ebf5c656f49a1ca8287adc641067b6e04e436cb5febee50290d5562aacc79e19",
+    "monitor.py": "b9c15ab76053c30750f1fe8705789f172b91af7e4d591e494b872b0109bb5f82"
   },
-  "notes": "Open Coverage audit and select Compare fixtures. Check 20 soccer leagues against Football-Data.co.uk. Team enrichment and historical result restoration are optional."
+  "notes": "Compare fixtures reads the match database in read-only mode, checks outstanding seasons first and saves reports separately. Run Coverage audit > Compare fixtures."
 }
