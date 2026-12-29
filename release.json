@@ -1,9 +1,8 @@
 {
-  "version": "7.3.0",
-  "from": "7.2.0",
+  "version": "7.3.1",
+  "from": "7.3.0",
   "files": {
-    "atlas.py": "2c809fe46b17f564db9b83daa799335b27deb04264dd1ddc9ad27d944620ed38",
-    "monitor.py": "7798a4e75baa07e2060e4fd695fe397985037e811ba2f715b497155cf60d010b"
+    "monitor.py": "d4082fb0fe3a7a53d80cca2f19289f82732ef7ef5832d39c9fb6701f7d852687"
   },
-  "notes": "NHL and MLB completed games. Restart then open Hockey and enable automatic sync. Leave Atlas running for NHL batches."
+  "notes": "Fix NHL 403 errors and retry schedule gaps. Restart and open Hockey. If automatic sync is off, select Sync or resume NHL and MLB."
 }
