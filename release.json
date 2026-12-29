@@ -1,10 +1,8 @@
 {
-  "version": "7.3.2",
-  "from": "7.3.1",
+  "version": "7.3.3",
+  "from": "7.3.2",
   "files": {
-    "atlas.py": "adf1ec03328f8cdaec6e440f692911410fad539b37ca8113aba030124f6b29e7",
-    "monitor.py": "bec724f98cf401cdcfd7f8ceb04be1b76abc1b8b1413c0c5d5fcdf7907d12b0a",
-    "update.py": "285e7b89de122e3f4fa6a33f0bbfcb05c569098c06170ce5e9ae2c0586a2a0a4"
+    "monitor.py": "71a45ed2da4cd2023f32728173bce8a0c566010c18d84f10e63849cfc04d6c86"
   },
-  "notes": "Restart manually for this upgrade. Enable automatic sync in Hockey for continuous NHL imports. Future Check and install updates restart automatically."
+  "notes": "Avoid repeated NHL coverage writes, reuse SQLite rollback journal and improve diagnostics. Resume in Hockey."
 }
