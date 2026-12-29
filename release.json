@@ -1,17 +1,18 @@
 {
-  "version": "7.7.0",
-  "from": "7.6.6",
+  "version": "7.7.1",
+  "from": "7.7.0",
   "compatible": [
     "7.6.1",
     "7.6.2",
     "7.6.3",
     "7.6.4",
-    "7.6.5"
+    "7.6.5",
+    "7.6.6"
   ],
   "files": {
-    "monitor.py": "cad18af112e5eab3b73fbfb3c9222ea2bb2419aeb9edd0e04579d5a7b980114c",
+    "monitor.py": "f90b9a75f0779746aa21781c24366ba464a70b20b4fcce1be533b247a5b87948",
     "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
-    "atlas.py": "ec50c6ce74508beb1591b28cd109a3ad47a006538fa10c4d52a87c70416fb526"
+    "atlas.py": "55c24b1cd9b6b6aff2d2f158d8362437810f4f24e59ca6d06d1666529eafbe7b"
   },
-  "notes": "NBA Lab V2 parallel forecasts, player projections, injury scenarios and paired historical tests. Sync basketball before opening NBA Lab."
+  "notes": "NBA Lab V2.1 adds pregame availability, player impact and opponent-adjusted margins. Sync basketball and open NBA Lab before tipoff. First load downloads a small verified historical archive."
 }
