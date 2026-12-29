@@ -1,0 +1,17 @@
+{
+  "version": "7.7.0",
+  "from": "7.6.6",
+  "compatible": [
+    "7.6.1",
+    "7.6.2",
+    "7.6.3",
+    "7.6.4",
+    "7.6.5"
+  ],
+  "files": {
+    "monitor.py": "cad18af112e5eab3b73fbfb3c9222ea2bb2419aeb9edd0e04579d5a7b980114c",
+    "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
+    "atlas.py": "ec50c6ce74508beb1591b28cd109a3ad47a006538fa10c4d52a87c70416fb526"
+  },
+  "notes": "NBA Lab V2 parallel forecasts, player projections, injury scenarios and paired historical tests. Sync basketball before opening NBA Lab."
+}
