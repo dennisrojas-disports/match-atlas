@@ -1,8 +1,9 @@
 {
-  "version": "7.3.3",
-  "from": "7.3.2",
+  "version": "7.3.4",
+  "from": "7.3.3",
   "files": {
-    "monitor.py": "71a45ed2da4cd2023f32728173bce8a0c566010c18d84f10e63849cfc04d6c86"
+    "atlas.py": "a469867ac7dbc246d51e6bce62d88f943a19f0c85c5f3d480cfd5cf9a1a95d7e",
+    "monitor.py": "37ed1c20ae28015c18f603994a0b464487ee9de4c94e7137ced322e054b369ba"
   },
-  "notes": "Avoid repeated NHL coverage writes, reuse SQLite rollback journal and improve diagnostics. Resume in Hockey."
+  "notes": "Bulk NHL imports via fastRhockey for 2021–22 through early 2023–24, adaptive individual downloads and games per minute. Keep Hockey automatic sync enabled."
 }
