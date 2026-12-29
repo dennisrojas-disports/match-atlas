@@ -1,0 +1,14 @@
+{
+  "version": "7.6.5",
+  "from": "7.6.2",
+  "compatible": [
+    "7.6.3",
+    "7.6.4"
+  ],
+  "files": {
+    "monitor.py": "cad18af112e5eab3b73fbfb3c9222ea2bb2419aeb9edd0e04579d5a7b980114c",
+    "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
+    "atlas.py": "23543f3ce0b79bee3236c54dedb88f1cc3b164b11e20ea95d1c52a8e091e187c"
+  },
+  "notes": "NBA Lab includes all nine Dec 29 pregame forecasts. Includes 7.6.3 soccer repairs and support for chained updates."
+}
