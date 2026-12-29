@@ -1,9 +1,8 @@
 {
-  "version": "7.5.0",
-  "from": "7.4.0",
+  "version": "7.6.0",
+  "from": "7.5.0",
   "files": {
-    "atlas.py": "5508871b469802db768bdd0022bc7521b3edb1a900a88ece666b33d2f37a25ca",
-    "monitor.py": "d6c6935efba5590944d5c99e1e8c7050d4627f645866851db60dd5e4f9a3516a"
+    "atlas.py": "b0b3b3bd6bbe9982d8b57539f4cd75906315d68a4fc922bf210836a11552ba1d"
   },
-  "notes": "Open Live scores for scores and game details. Open Data gaps to enable targeted basketball and NHL repairs. Feed coverage varies."
+  "notes": "Dark dashboard, local start times, searchable scores, archive search and saved games and leagues. Open Scores after restart."
 }
