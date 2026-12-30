@@ -1,0 +1,24 @@
+{
+  "version": "8.1.1",
+  "from": "8.1.0",
+  "compatible": [
+    "7.6.1",
+    "7.6.2",
+    "7.6.3",
+    "7.6.4",
+    "7.6.5",
+    "7.6.6",
+    "7.7.0",
+    "7.7.1",
+    "7.7.2",
+    "7.8.0",
+    "7.8.1",
+    "7.8.2"
+  ],
+  "files": {
+    "monitor.py": "f90b9a75f0779746aa21781c24366ba464a70b20b4fcce1be533b247a5b87948",
+    "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
+    "atlas.py": "fd11b49c6eac7c2952f523c96426df210bd5a00c984f1e1614328ef8659a7d39"
+  },
+  "notes": "NBA Lab adds role-based minutes, recalibrated player forecasts and a historical comparison. Automatic checks accelerate within 30 minutes of tipoff. Pregame estimates assume participation."
+}
