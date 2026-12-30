@@ -1,0 +1,1871 @@
+import time,sqlite3,json,webbrowser,os,html,csv,io
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from urllib.parse import parse_qs,urlsplit,urlencode
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import monitor,threading
+monitor.init()
+monitor.binit()
+monitor.finit()
+monitor.iinit()
+monitor.audit_init()
+import sys,subprocess
+bg=os.environ.get('ATLAS_BACKGROUND')=='1'
+import update
+def e(x):return html.escape(str(x if x is not None else '—'))
+def table(head,rows):
+ return '<div><table><tr>'+''.join('<th>'+e(h)+'</th>' for h in head)+'</tr>'+''.join('<tr>'+''.join('<td>'+str(c)+'</td>' for c in row)+'</tr>' for row in rows)+'</table></div>'
+def sel(k,items,v):
+ return '<select name="'+k+'" onchange="this.form.submit()">'+''.join('<option value="'+e(i)+'" '+('selected' if str(i)==v else '')+'>'+e(t)+'</option>' for i,t in items)+'</select>'
+top="""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Match Atlas</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0c1017;color:#edf3fc;color-scheme:dark;font:14px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif;--edge:#28313e;--muted:#a4b2c6;--mint:#64e9be}
+aside{position:fixed;inset:0 auto 0 0;width:210px;background:#10161f;border-right:1px solid var(--edge);padding:24px 15px;overflow:auto}
+main{margin-left:210px;padding:0 3vw 70px;max-width:1800px}
+header,.row,.teams,.bar,.brand{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;padding:20px 0;border-bottom:1px solid var(--edge);margin-bottom:28px}
+header form{margin:0;width:min(490px,65%)}header input{width:100%;margin:0}
+a,button,select,input{background:#18212e;color:#d5e1ef;border:1px solid var(--edge);font:inherit;border-radius:9px;padding:9px 13px;display:inline-block;text-decoration:none;max-width:100%;margin:3px 2px}
+button,summary,select{cursor:pointer}button:hover,a:hover,.on{color:var(--mint);background:#173831;border-color:#28594b}
+aside a,.brand,td a,article a{margin:0;background:none;border:0}aside a{display:block;padding:9px 12px;margin:2px 0}aside a i{display:inline-block;width:27px;font-style:normal;font-size:16px}
+.brand{font-size:19px;font-weight:750;letter-spacing:-.6px;padding:0 8px 12px;color:white}
+.brand svg{width:32px}
+small,aside strong{display:block;font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted)}aside strong{margin:25px 12px 8px;color:#8494ab}
+p{color:var(--muted);max-width:100ch;overflow-wrap:anywhere}h1,h2,h3{letter-spacing:-.035em;line-height:1.2}h1{font-size:34px;margin:6px 0}h2{margin:26px 0 13px}form,details{margin:14px 0}
+summary{padding:12px 0;color:var(--mint)}div{overflow:auto}table{background:#131b26;border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{padding:10px 13px;border-bottom:1px solid var(--edge)}th{background:#1c2735;color:#b8c6d9}td a{padding:3px;color:var(--mint)}td b[style]{filter:brightness(2.2)}
+.row{justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}.bar{overflow:auto;white-space:nowrap;padding:3px 0 10px;gap:5px}.bar a{padding:7px 13px;border-radius:24px}
+section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:14px}
+article{background:linear-gradient(120deg,#192331,#141c28);border:1px solid #2a3646;border-radius:15px;padding:12px 16px;min-width:0}
+article:hover{border-color:#547082}article a{display:block;padding:0}article a:hover{background:transparent;color:white}
+article .row{margin:0 0 8px;flex-wrap:nowrap;gap:6px}article small{color:#c3cfdf}
+.star{border:0;background:transparent;color:#aebccd;padding:2px 5px;margin:0;font-size:21px;line-height:1.25}.star[aria-pressed=true]{color:#ffce68}
+.teams{margin:10px 0;font-size:16px;font-weight:600;letter-spacing:-.35px}.teams span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.teams b{font-size:21px;font-variant-numeric:tabular-nums}
+.teams i{width:31px;height:31px;border-radius:10px;display:grid;place-items:center;font:700 10px Arial;color:white;text-shadow:0 1px 3px #000;position:relative}.teams img{position:absolute;background:#e2e8f0;border-radius:9px;padding:2px;width:31px;height:31px;object-fit:contain}
+footer{border-top:1px solid var(--edge);padding-top:10px;font-size:12px;color:var(--muted);margin-top:15px;display:flex;justify-content:space-between;gap:5px}.now{color:var(--mint)}article[data-state=in]{border-color:#32886f}
+#cards article[hidden]{display:none}#filter{width:min(225px,100%)}progress{accent-color:var(--mint)}.thin{color:var(--muted);font-size:12px}
+@media(max-width:800px){aside{position:static;width:100%;padding:10px;display:flex;align-items:center;white-space:nowrap;border-bottom:1px solid var(--edge)}aside strong,aside a i{display:none}.brand{padding:0 8px}.brand svg{width:24px}main{margin:0;padding:0 14px 60px}header{padding:12px 0;margin-bottom:18px}header form{width:100%}header small{display:none}h1{font-size:28px}.row{gap:6px}article{padding:10px 13px}input,select{font-size:16px}}
+#menu{display:none}.controls{display:flex;gap:5px;align-items:center}.controls #filter{min-width:0;flex:1}
+@media(max-width:800px){aside{display:grid;grid-template-columns:1fr auto;padding:10px 14px;gap:3px}#menu{display:block}aside a:not(.brand){display:none}aside.expanded a:not(.brand){display:block;grid-column:1/3}aside.expanded a i{display:inline-block}.controls{width:100%}.controls select{width:116px}.controls input{width:120px}.row>.controls+button{padding:6px 10px;font-size:13px}.teams span{font-size:15px}}
+@media(max-width:700px){input,select{font-size:16px}td,th{padding:9px 8px}td:first-child,th:first-child{position:sticky;left:0;background:#182333;white-space:normal;min-width:105px;max-width:150px;overflow-wrap:anywhere}td details{margin:0;min-width:120px}td details[open]{width:195px}td details p{white-space:normal}td details summary{padding:9px 0}h1{font-size:28px}article{padding:12px}main{max-width:100vw}.bar{overscroll-behavior-x:contain}summary{min-height:42px}details{min-width:0}}
+</style>"""
+import re
+from contextlib import closing
+def shell(q,sport):
+ nav='<aside><a class="brand" href="/"><svg viewBox="0 0 36 36"><path fill="#64e9be" d="M0 31 14 5h8L8 31zm13 0 11-21 12 21h-9l-3-7-4 7z"/></svg>Match Atlas</a><button id="menu" aria-expanded="false" onclick="this.setAttribute(&quot;aria-expanded&quot;,this.parentNode.classList.toggle(&quot;expanded&quot;))">Menu</button>' 
+ for label,items in [('Dashboard',[('◎','NBA Lab','nbalab='+str(datetime.date.today())),('◫','Performance','perf=7'),('◉','Scores','live=all'),('☆','Watchlist','watch=1'),('▯','Phone access','phone=1')]),('Archive',[('◍','Soccer','l=1'),('◈','Football','l=100'),('◉','Basketball','l=103'),('◌','Baseball','l=108'),('◇','Hockey','l=107')]),('Manage',[('▦','Coverage audit','quality=all'),('▤','Data gaps','gaps=all'),('↻','Coverage & repairs','audit=1'),('↑','Update center','updates=1')])]:
+  nav+='<strong>'+label+'</strong>'
+  for icon,n,param in items:
+   key=param.split('=')[0]
+   active=(not q and key=='live') or (key in q and (key!='l' or n==sport))
+   nav+='<a class="'+('on' if active else '')+'" href="?'+param+'"><i>'+icon+'</i>'+n+'</a>'
+ return top+nav+'<a href="/soccer" target="_blank">Soccer tools ↗</a></aside><main><header><form><input type=search name=find aria-label="Search archive" required minlength=2 maxlength=80 placeholder="Search teams, players or leagues…" value="'+e(q.get('find',''))+'"></form><small>Local database · '+e(update.version)+'</small></header>'
+def saved():
+ with closing(sqlite3.connect('watch.sqlite')) as db:
+  db.execute('create table if not exists pins(k text primary key,n text)')
+  return dict(db.execute('select k,n from pins'))
+def star(k,n,pins):
+ return '<button class="star" aria-label="Watch '+e(n)+'" data-key="'+e(k)+'" data-name="'+e(n)+'" aria-pressed="'+str(k in pins).lower()+'">'+('★' if k in pins else '☆')+'</button>'
+def pin_script():
+ return """<script>document.addEventListener('click',async ev=>{
+ let b=ev.target.closest('.star');if(!b)return;
+ let yes=b.getAttribute('aria-pressed')!='true';b.disabled=true;
+ try{let r=await fetch('/pin',{method:'POST',body:new URLSearchParams({token:'"""+monitor.token+"""',key:b.dataset.key,name:b.dataset.name,save:yes?'1':'0'})});if(!r.ok)throw Error();
+ document.querySelectorAll('.star').forEach(x=>{if(x.dataset.key===b.dataset.key){x.textContent=yes?'★':'☆';x.setAttribute('aria-pressed',yes)}})
+ if(location.search.includes('watch=1'))location.reload()
+ }catch{alert('Could not save watchlist. Reload and retry.')}finally{b.disabled=false}
+})</script>"""
+def card(k,ev,pins,stamp,warn):
+ c=ev['competitions'][0];state=c['status']['type']['state']
+ teams={t['homeAway']:t for t in c['competitors']}
+ uid=str(ev['id']);key=k+':'+uid
+ if uid and not uid.isdigit():raise ValueError()
+ name=' vs '.join(teams[s]['team']['displayName'] for s in ('away','home'))
+ html='<article data-state="'+e(state)+'"><div class="row"><small>'+e(monitor.feeds[k][0])+'</small><span class="'+('now' if state=='in' else 'thin')+'">'+game_status(c)+'</span>'+(star(key,name,pins) if uid else '')+'</div>'
+ url='?live='+k+'&amp;event='+uid
+ if uid:html+='<a href="'+url+'">'
+ for s in ('away','home'):
+  t=teams[s];team=t['team'];color=team.get('color') or '33465b'
+  if not re.fullmatch('[0-9a-fA-F]{6}',color):color='33465b'
+  logo=team.get('logo') or ''
+  img='<img alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" src="'+e(logo)+'">' if logo.startswith('https://a.espncdn.com/') else ''
+  html+='<div class="teams"><i style="background:#'+color+'">'+e((team.get('abbreviation') or team['displayName'])[:3])+img+'</i><span>'+e(team['displayName'])+'</span><b>'+e(t.get('score') if state!='pre' else '–')+'</b></div>'
+ return html+'<footer><time datetime="'+e(ev['date'])+'">'+e(ev['date'][:16])+' UTC</time><span>'+('Cached · ' if warn else '')+time.strftime('%H:%M:%S',time.localtime(stamp))+(' ›' if uid else '')+'</span></footer>'+('</a>' if uid else '')+'</article>'
+def slate(k,date):
+ if k not in monitor.feeds or (date and not re.fullmatch('[0-9]{8}',date)):return []
+ data,stamp,warn=monitor.scoreboard(k,'',date)
+ pins=saved();items=[]
+ for ev in data.get('events',[]):
+  try:
+   state=ev['competitions'][0]['status']['type']['state']
+   items.append([{'in':0,'pre':1}.get(state,2),ev['date'],card(k,ev,pins,stamp,warn)])
+  except (KeyError,TypeError,ValueError,IndexError):continue
+ return [items,str(warn or ('League feed · scores only' if data.get('official') else ''))]
+def dashboard(q):
+ k=q.get('live','all')
+ if k not in monitor.feeds:k='all'
+ pins=saved()
+ day=(monitor.datetime.date.today()-monitor.datetime.timedelta(days=1)).isoformat()
+ yesterday=q.get('date')==day
+ out='<div class="row"><div><small class="now">Game center</small><h1>Scoreboard</h1></div><div><a class="'+('on' if not yesterday else '')+'" href="?live='+k+'">Current slate</a><a class="'+('on' if yesterday else '')+'" href="?live='+k+'&amp;date='+day+'">Yesterday</a></div></div><div class="bar">'
+ for key,label in [('all','All sports')]+[(i,t[0]) for i,t in monitor.feeds.items()]:
+  out+='<a class="'+('on' if key==k else '')+'" href="?live='+key+('&amp;date='+day if yesterday else '')+'">'+label+'</a>'
+ out+='</div><div class="row"><div class="controls"><select id="state" aria-label="Game status"><option value="">All games</option><option value="in">Live now</option><option value="pre">Upcoming</option><option value="post">Final</option></select><input id="filter" placeholder="Filter teams" aria-label="Filter teams"></div><button id="pause">Pause refresh</button></div><p id="note">Loading scores…</p><section id="cards"></section><p id="fault"></p><p>ESPN · Local start times · Refreshes every 30 seconds. League schedules may cover different dates. Select a star to follow a game.</p>'
+ return out+"""<script>
+const codes="""+json.dumps(list(monitor.feeds) if k=='all' else [k])+""", day='"""+(day.replace('-','') if yesterday else '')+"""';
+let paused=false,busy=false,boards={},errors={},n=0;
+const el=id=>document.getElementById(id);
+function filterGames(){
+ let count=0,live=0;
+ for(let a of el('cards').children){
+ if(a.dataset.state=='in')live++;
+ a.hidden=(el('state').value&&a.dataset.state!=el('state').value)||!a.textContent.toLowerCase().includes(el('filter').value.toLowerCase());if(!a.hidden)count++}
+ el('note').textContent=count+' games shown  ·  '+live+' live across selected feeds'+(n?'  ·  Loading '+n+' feeds…':'')+(paused?'  ·  Paused':'')
+}
+function draw(){
+ let all=Object.values(boards).flat().sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1]))
+ el('cards').innerHTML=all.map(a=>a[2]).join('')
+ document.querySelectorAll('time').forEach(t=>t.textContent=new Date(t.dateTime).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))
+ el('fault').textContent=Object.entries(errors).filter(x=>x[1]).map(x=>x.join(' · ')).join(' / ')
+ filterGames()
+}
+async function load(){
+ if(busy||paused||document.hidden)return;busy=true;n=codes.length
+ await Promise.all(codes.map(async k=>{
+ try{let r=await fetch('/slate?k='+k+'&date='+day,{cache:'no-store'});if(!r.ok)throw Error();let [rows,msg]=await r.json();boards[k]=rows;errors[k]=msg}
+ catch{errors[k]='Feed unavailable';boards[k]=[]}
+ n--;if(!paused)draw()
+ }));busy=false
+}
+el('state').onchange=el('filter').oninput=filterGames
+el('pause').onclick=()=>{paused=!paused;el('pause').textContent=paused?'Resume refresh':'Pause refresh';filterGames();if(!paused)load()}
+load();setInterval(load,30000);document.addEventListener('visibilitychange',load)
+</script>"""
+def watch():
+ pins=saved()
+ out='<small>Saved on this computer</small><h1>Watchlist</h1>'
+ for key,n in pins.items():
+  k,uid=key.split(':')
+  url='?l='+uid if k=='league' else '?live='+k+'&amp;event='+uid
+  out+='<p>'+star(key,n,pins)+'<a href="'+url+'">'+e(n)+' ↗</a></p>'
+ return out if pins else out+'<p>Star a game on the scoreboard or a league in search to save it here.</p><a href="/">Browse scores</a>'
+def find(db,text):
+ term=text.strip()[:80]
+ out='<small>Archive search</small><h1>'+e(term)+'</h1>'
+ if len(term)<2:return out+'<p>Enter at least two characters.</p>'
+ pins=saved()
+ pattern='%'+term.replace('!','!!').replace('%','!%').replace('_','!_')+'%'
+ leagues=db.execute("select id,name,sport from leagues where name like ? escape '!' or sport like ? escape '!' order by name",(pattern,pattern)).fetchall()
+ out+='<h3>Leagues</h3>'+(''.join(star('league:'+str(i),n,pins)+'<a href="?l='+str(i)+'">'+e(n)+'</a>' for i,n,s in leagues) or 'No matching leagues')
+ games=db.execute("select g.id,g.league,l.name,day,home,h,a,away from games g join leagues l on g.league=l.id where home like ? escape '!' or away like ? escape '!' order by day desc limit 30",(pattern,pattern)).fetchall()
+ people=db.execute("select distinct g.league,l.name,p.name from player_stats p join games g on g.id=p.game join leagues l on l.id=g.league where p.name like ? escape '!' limit 50",(pattern,)).fetchall()
+ out+='<h3>Players · up to 50 matches</h3>'+(''.join('<a href="?'+e(urlencode(dict(l=i,player=n,y='all')))+'">'+e(n)+' · '+e(l)+'</a>' for i,l,n in people) or 'No matching players')
+ return out+'<h3>Recent team results</h3>'+(table(['Date','League','Home','Score','Away'],[[e(d),e(n),e(h),f'<a href="?l={i}&amp;g={g}&amp;y=all">{x} – {v}</a>',e(a)] for g,i,n,d,h,x,v,a in games]) if games else 'No matching games')
+
+def game_status(c):
+ st=c.get('status',{});t=st.get('type',{})
+ return e(('LIVE · ' if t.get('state')=='in' else '')+(t.get('detail') or t.get('shortDetail') or t.get('description') or 'Unknown'))
+def matchup(c):
+ teams={t['homeAway']:t for t in c['competitors']}
+ def team(s):
+  t=teams[s];return e(t['team']['displayName'])+' <b>'+e(t.get('score','') if c.get('status',{}).get('type',{}).get('state')!='pre' else '')+'</b>'
+ return team('away')+' &nbsp; at &nbsp; '+team('home')
+def details(b):
+ c=b['header']['competitions'][0]
+ out='<article style="margin-top:16px"><small class="now">'+game_status(c)+'</small><h2>'+matchup(c)+'</h2></article>'
+ teams=b.get('boxscore',{}).get('teams',[])
+ if len(teams)==2:
+  stats=[{z.get('label') or z.get('name'):z.get('displayValue') for z in t.get('statistics',[]) if z.get('displayValue') is not None} for t in teams]
+  if stats[0]:out+='<h3>Team comparison</h3>'+table(['Metric']+[t['team'].get('displayName','Team') for t in teams],[[e(key),e(stats[0][key]),e(stats[1].get(key))] for key in stats[0]])
+ groups={}
+ for team,group,p,d in monitor.boxlines(b):
+  name=p['athlete'].get('displayName')
+  role='Starter' if p.get('starter') else ''
+  if c['status']['type']['state']=='in' and p.get('onCourt') is True:role+=' · On court'
+  groups.setdefault((team['displayName'],group),[]).append((name,role,d))
+ for t in b.get('rosters',[]):
+  for p in t.get('roster',[]):
+   role='Starter' if p.get('starter') else 'Reserve'
+   if p.get('subbedIn'):role+=' · Entered'
+   if p.get('subbedOut'):role+=' · Off'
+   d={z['abbreviation']:z.get('displayValue') for z in p.get('stats',[]) if z.get('abbreviation')}
+   groups.setdefault((t['team']['displayName'],t.get('formation','')),[]).append((p['athlete']['displayName'],role,d))
+ if not groups:out+='<p>Player data unavailable for this event.</p>'
+ for (team,group),lines in groups.items():
+  keys=list(dict.fromkeys(k for _,_,d in lines for k in d))
+  out+='<h3>'+e(team)+' · '+e(group)+'</h3>'+table(['Player','Role']+keys,[[e(n),e(r)]+[e(d.get(k)) for k in keys] for n,r,d in lines])
+ events=b.get('keyEvents') or b.get('plays') or []
+ if events:out+='<h3>Latest events</h3>'+table(['Period','Clock','Event'],[[e(z.get('period',{}).get('number')),e(z.get('clock',{}).get('displayValue')),e(z.get('text') or z.get('type',{}).get('text'))] for z in reversed(events[-30:])])
+ return out
+def livepage(q):
+ k=q.get('live');uid=q.get('event','')
+ if k not in monitor.feeds or not re.fullmatch('[0-9]{5,14}',uid):return '<p>Invalid event.</p>'
+ b,stamp,warning=monitor.scoreboard(k,uid)
+ if not b:return '<p>Game unavailable · '+e(warning)+'</p>'
+ try:
+  c=b['header']['competitions'][0]
+  active=c['status']['type']['state']!='post'
+  names=' vs '.join(t['team']['displayName'] for t in c['competitors'])
+  out='<div class="row"><small>'+e(monitor.feeds[k][0])+' · '+e(time.strftime('%b %d, %H:%M:%S',time.localtime(stamp)))+'</small>'+star(k+':'+uid,names,saved())+'</div>'
+  if active:
+   if 'hold' not in q:out+='<meta http-equiv="refresh" content="30">'
+   out+='<a href="?live='+k+'&amp;event='+uid+('&amp;hold=1">Pause refresh' if 'hold' not in q else '">Resume refresh')+'</a>'
+  if warning:out+='<p>'+e(warning)+'</p>'
+  return out+details(b)
+ except (KeyError,IndexError,TypeError,AttributeError):return '<p>Incomplete game data.</p>'
+def gapview(db,q,action):
+ out='<a href="?quality=all">Open coverage audit</a><h2>Player and team coverage</h2>'+action('mend','Retry up to 100 games')+ (action('stopmend','Disable automatic repairs') if monitor.Path('repairs.enabled').exists() else action('automend','Enable automatic repairs'))
+ out+='<p>'+e(monitor.repair_status)+'</p><p>Checks both team records and minimum player counts for stored games. This does not verify the full schedule. Targeted retries use ESPN summaries for basketball and NHL game reports. Other sports use their existing sync tools. Automatic retries revisit each game after seven days.</p>'
+ if monitor.repair_guard.locked():out+='<meta http-equiv="refresh" content="12">'
+ notes=dict(db.execute('select game,note from attempts')) if db.execute("select 1 from sqlite_master where name='attempts'").fetchone() else {}
+ report=[]
+ for i,n,num in db.execute("select l.id,l.name,count(*) from leagues l join games g on l.id=g.league group by l.id order by l.sport,l.name"):
+  if q['gaps']!='all' and str(i)!=q['gaps']:continue
+  gaps=monitor.missing(db,i);pct=100*(num-len(gaps))/num
+  color='#076446' if pct>=99.5 else '#926100' if pct>=95 else '#ab2323'
+  report.append(['<a href="?gaps='+str(i)+'">'+e(n)+'</a>',num,len(gaps),f'<b style="color:{color}">{pct:.2f}%</b>'])
+  if q['gaps']!='all':
+   off=min(len(gaps),int(q.get('offset','0'))) if monitor.re.fullmatch('[0-9]{1,7}',q.get('offset','0')) else 0
+   minimum=16 if i==107 else 9 if i==108 else 5 if 103<=i<=106 else 11 if i<100 else 1
+   out+=f'<p><a href="?gaps=all">All leagues</a> · {e(n)} · minimum {minimum} players per side and two team records</p>'
+   out+=table(['Date','Game','Home players','Away players','Teams','Last retry'],[[e(d),f'<a href="?l={i}&amp;g={g}&amp;y=all">'+e(h+' vs '+a)+'</a>',ph,pa,nt,e(notes.get(g))] for g,_,d,h,a,x,y,s,ph,pa,nt in gaps[off:off+100]])
+   if off+100<len(gaps):out+=f'<a href="?gaps={i}&amp;offset={off+100}">Next 100</a>'
+ return out+table(['League','Stored games','Gaps','Coverage'],report)
+
+def audit_report(db,q,action):
+ pick=q.get('quality','all')
+ if pick!='all' and not re.fullmatch('[0-9]{1,3}',pick):pick='all'
+ selected=None if pick=='all' else int(pick)
+ out='<small>Data quality · stored games</small><h1>Coverage audit</h1><p>Recent includes seasons starting in 2021–2026. Calendar-year competitions use the same range. Reference files count completed results only. A dash means no comparison. Unmatched rows may reflect spelling, dates or playoffs.</p>'
+ scope=q.get('span','recent')
+ out+='<a href="?quality=all">All competitions</a><a href="?quality='+pick+'&amp;span=recent">Recent</a><a href="?quality='+pick+'&amp;span=all">All years</a>'
+ if selected is None or selected in monitor.benchmarks:
+  out+='<article><h3>Independent soccer check</h3><p>Football-Data.co.uk · '+('20 leagues' if selected is None else 'Selected league')+' · 2021–22 to 2026–27. Compare opens the match database read-only. It checks unfinished seasons first, then refreshes saved reports. Enrich fills missing team metrics for matched games. Restore also adds past results through 2025–26 when club names resolve or a season is empty. No player lines are generated. A backup runs before either repair.</p>'
+  out+=action('ref-'+pick,'Compare fixtures')+action('fill-'+pick,'Enrich team stats')+action('restore-'+pick,'Restore past games and enrich')+'<p>'+e(monitor.audit_status)+'</p></article>'
+ if monitor.audit_guard.locked():out+='<meta http-equiv="refresh" content="10">'
+ dates="" if scope=='all' else " and substr(g.season,1,4) between '2021' and '2026'"
+ allrows=[];issues=[];older=0
+ def ratio(n,t):
+  if not t:return '—'
+  val=n*100/t
+  color='#64e9be' if val>=99.5 else '#ffc666' if val>=95 else '#ff938b'
+  return f'<span style="color:{color}">{n:,} · {val:.1f}%</span>'
+ for i,name,sport in db.execute('select id,name,sport from leagues order by sport,name'):
+  if selected!=None and selected!=i:continue
+  minimum=16 if i==107 else 9 if i==108 else 5 if 103<=i<=106 else 11 if i<100 else 1
+  data={}
+  for season,num,first,last,teams,players,xg,starters in db.execute("""select season,count(*),min(day),max(day),
+   sum((select count(distinct side) from team_stats where game=+g.id and stats not in ('{}',''))=2),
+   sum((select count(*) from player_stats where game=+g.id and side='H')>=? and (select count(*) from player_stats where game=+g.id and side='A')>=?),
+   sum(case when g.league<76 then (select count(distinct side) from team_stats where game=+g.id and stats like '%"xG":%')=2 else 0 end),
+   sum(case when g.league<76 then (select count(distinct side) from player_stats where game=+g.id and stats like '%"Starter":%')=2 else 0 end)
+   from games g where league=? """+dates+' group by season',(minimum,minimum,i)):
+   data[str(season)]=(num,first,last,teams,players,xg,starters)
+  refs=monitor.audit_files(db,i)
+  if selected is not None:
+   out+='<h2>'+e(name)+'</h2><p>Player minimum · '+str(minimum)+' records per side. Starter flags and xG show field presence on both sides. They do not certify complete lineups or model quality.</p>'
+   if i in monitor.benchmarks:out+='<p>Reference · <a href="https://www.football-data.co.uk/data.php" target="_blank" rel="noreferrer">Football-Data.co.uk</a> · '+monitor.benchmarks[i]+'</p>'
+   out+='<p>Local source labels · '+e(', '.join(str(z[0]) for z in db.execute("select distinct substr(source,1,instr(source||' ',' ')-1) from games where league=? limit 12",(i,))))+'</p>'
+  if i in monitor.benchmarks:
+   for yr in range(2021,2027):data.setdefault(f'{yr}-{(yr+1)%100:02}',(0,None,None,0,0,0,0))
+  if selected is None:
+   vals=list(data.values())
+   data={'Overview':(sum(z[0] for z in vals),min((z[1] for z in vals if z[1]),default=None),max((z[2] for z in vals if z[2]),default=None),*[sum(z[j] for z in vals) for j in range(3,7)])}
+  for season,(num,first,last,teams,players,xg,starters) in sorted(data.items(),reverse=True):
+   label='<a href="?quality='+str(i)+'&amp;span='+e(scope)+'">'+e(name)+'</a>' if selected is None else '<a href="?l='+str(i)+'&amp;y='+e(season)+'">'+e(season)+'</a>'
+   subset=list(refs.values()) if selected is None else [refs[season]] if season in refs else []
+   good=[v for _,v in subset if 'total' in v]
+   status='Unchecked' if i in monitor.benchmarks and not subset else '—'
+   if good:
+    status=f"{sum(v['matched'] for v in good):,} / {sum(v['total'] for v in good):,}"
+    if selected is None:status+=f' · {len(good)}/6 seasons'
+    else:
+     v=good[0];status+=' · through '+e(v['latest'])
+     issues.extend([[e(season)]+[e(x) for x in r]] for r in v['issues'])
+   if len(good)<len(subset):status+=' · unavailable'
+   row=[label,num,ratio(teams,num),ratio(players,num),ratio(xg,num) if i<76 else '—',ratio(starters,num) if i<76 else '—',e(first),e(last),status]
+   if selected is not None:row+=[e(subset[0][0]) if subset else '—',e(subset[0][1].get('error','')) if subset else '']
+   allrows.append(row)
+ out+='<p>Open a competition for season totals and exceptions. Team and player columns measure stored games only. Reference counts cover the six recent seasons even in All years. Other competitions remain unverified.</p>'
+ out+=table(['League' if selected is None else 'Season','Games','Both teams','Player minimum','Soccer xG','Starter flags','First','Latest','Matched / reference']+([] if selected is None else ['Checked','Error']),allrows)
+ if issues:
+  page=int(q['pg']) if re.fullmatch('[0-9]{1,5}',q.get('pg','')) else 0
+  out+='<h3>'+str(len(issues))+' unmatched records · both sources</h3>'+table(['Season','Day','Home','Away','H','A','Reason'],issues[page*100:page*100+100])
+  if page:out+=f'<a href="?quality={pick}&amp;pg={page-1}">Previous</a>'
+  if (page+1)*100<len(issues):out+=f'<a href="?quality={pick}&amp;pg={page+1}">Next</a>'
+ return out
+
+import math,datetime,collections
+def nba_model(rows):
+ elo=collections.defaultdict(float);hist=collections.defaultdict(list)
+ def features(d,h,a):
+  def team(n):
+   games=hist[n]
+   avg=lambda count:sum(x for _,x in games[-count:])/max(count,len(games[-count:]))
+   return [elo[n]/150,avg(25)/10,avg(6)/10,float(bool(games) and (d-games[-1][0]).days==1)]
+  return [1]+[v-w for v,w in zip(team(h),team(a))]
+ def prob(w,x):
+  return 1/(1+math.exp(-sum(v*a for v,a in zip(w,x))))
+ train=[];test=[];season=''
+ for day,block in __import__('itertools').groupby(sorted(rows),key=lambda z:z[0]):
+  d=datetime.date.fromisoformat(day);games=list(block)
+  if games[0][1]!=season:
+   season=games[0][1]
+   for n in elo:elo[n]*=.65
+   hist.clear()
+  for _,s,h,a,x,y in games:
+   if x==y:continue
+   target=train if day<'2024-07-01' else test
+   target.append((features(d,h,a),int(x>y),day))
+  for _,s,h,a,x,y in games:
+   if x==y:continue
+   change=20*((x>y)-1/(1+10**((elo[a]-elo[h]-65)/400)))
+   elo[h]+=change;elo[a]-=change
+   hist[h].append((d,x-y));hist[a].append((d,y-x))
+ if len(train)<3500 or len(test)<2200:raise ValueError('Sync NBA history first. Three training seasons and two test seasons are required.')
+ w=[0.]*5
+ for _ in range(55):
+  grad=[0.]*5
+  for vec,t,_ in train:
+   err=t-prob(w,vec)
+   for j,v in enumerate(vec):grad[j]+=err*v
+  w=[v+.8*(g/len(train)-.003*v) for v,g in zip(w,grad)]
+ base=sum(t for _,t,_ in train)/len(train)
+ scores=[(prob(w,v),t,day) for v,t,day in test]
+ def predict(day,h,a):
+  return prob(w,features(datetime.date.fromisoformat(day),h,a))
+ return predict,scores,base,hist,len(train)
+def nba_games(c,day):
+ return c.execute("select day,season,home,away,h,a from games where league=103 and day>='2021-10-01' and day<? and h>0 and a>0 and h!=a order by day",(day,)).fetchall()
+def nba_pair(ev):
+ t={x['homeAway']:x for x in ev['competitions'][0]['competitors']}
+ return t['home']['team']['displayName'],t['away']['team']['displayName']
+nba_first={'401910211': ['2026-12-30T00:00Z', 'Atlanta Hawks', 'Chicago Bulls', 0.651157], '401910212': ['2026-12-30T00:00Z', 'Charlotte Hornets', 'Orlando Magic', 0.473173], '401910213': ['2026-12-30T00:00Z', 'Indiana Pacers', 'LA Clippers', 0.716536], '401910214': ['2026-12-30T01:00Z', 'Dallas Mavericks', 'Miami Heat', 0.567655], '401910215': ['2026-12-30T01:00Z', 'Memphis Grizzlies', 'San Antonio Spurs', 0.371162], '401910216': ['2026-12-30T01:00Z', 'Oklahoma City Thunder', 'Milwaukee Bucks', 0.864102], '401910217': ['2026-12-30T03:00Z', 'Portland Trail Blazers', 'Brooklyn Nets', 0.677633], '401910218': ['2026-12-30T03:00Z', 'Sacramento Kings', 'Philadelphia 76ers', 0.263963], '401910219': ['2026-12-30T03:30Z', 'Los Angeles Lakers', 'Houston Rockets', 0.540262]}
+nba_time='2026-12-29T23:05:35+00:00'
+import random,statistics,itertools
+v2lock=threading.Lock()
+v2cache={}
+cities=dict(zip('Hawks Celtics Nets Hornets Bulls Cavaliers Mavericks Nuggets Pistons Warriors Rockets Pacers Clippers Lakers Grizzlies Heat Bucks Timberwolves Pelicans Knicks Thunder Magic 76ers Suns Blazers Kings Spurs Raptors Jazz Wizards'.split(),[(34,-84),(42,-71),(41,-74),(35,-81),(42,-88),(41,-82),(33,-97),(40,-105),(42,-83),(38,-122),(30,-95),(40,-86),(34,-118),(34,-118),(35,-90),(26,-80),(43,-88),(45,-93),(30,-90),(41,-74),(35,-98),(28,-81),(40,-75),(33,-112),(46,-123),(39,-121),(29,-98),(44,-79),(41,-112),(39,-77)]))
+def miles(a,b):
+ x,y=cities.get(a.split()[-1],(0,0));u,v=cities.get(b.split()[-1],(0,0))
+ return 69*math.hypot(x-u,(y-v)*math.cos(math.radians((x+u)/2))) if x*u else 0
+def sigmoid(x):return 1/(1+math.exp(-max(-30,min(30,x))))
+def mean(xs):
+ xs=list(xs);return sum(xs)/max(1,len(xs))
+def v2fit(train):
+ # Fit on two seasons, estimate probability scale on the third.
+ cut=sum(d<'2023-07-01' for d,x,y in train)
+ X=[list(x.values()) for d,x,y in train];Y=[y for d,x,y in train]
+ stats=[(mean(c),max(.00001,statistics.pstdev(c))) for c in zip(*X[:cut])]
+ def norm(x):return [1]+[max(-3,min(3,(v-m)/s)) for v,(m,s) in zip(x,stats)]
+ Z=list(map(norm,X));w=[0.]*len(Z[0])
+ def linear(z):return sum(a*b for a,b in zip(z,w))
+ cols=list(zip(*Z[:cut]))
+ for _ in range(48):
+  err=[y-sigmoid(linear(z)) for y,z in zip(Y,Z[:cut])]
+  w=[v+.19*(sum(a*b for a,b in zip(c,err))/cut-(.045*v if j else 0)) for j,(v,c) in enumerate(zip(w,cols))]
+ # Gradient boosting with binary splits and logistic residuals.
+ bins=[[int(x>0) for x in c] for c in cols]
+ trees=[];logits=[0.]*cut
+ for _ in range(42):
+  residual=[y-sigmoid(p) for y,p in zip(Y,logits)]
+  total=sum(residual);best=-1
+  for j,col in enumerate(bins):
+   n=sum(col);r=sum(a for a,b in zip(residual,col) if b)
+   gain=r*r/(n+20)+(total-r)**2/(cut-n+20)
+   if gain>best:best=gain;tree=(j,.48*(total-r)/(cut-n+20),.48*r/(n+20))
+  trees.append(tree);j,l,r=tree
+  logits=[p+(r if b else l) for p,b in zip(logits,bins[j])]
+ def boosted(z):return sum(r if z[j]>0 else l for j,l,r in trees)
+ val=[(linear(z),boosted(z),y) for z,y in zip(Z[cut:],Y[cut:])]
+ def loss(ab):
+  a,b=ab
+  return sum((sigmoid(a*p+b*q)-y)**2 for p,q,y in val)
+ a,b=min(((i/10,j/10) for i in range(4,15) for j in range(9)),key=loss)
+ def predict(x):
+  z=norm(x.values());terms=[a*u*v for u,v in zip(w,z)]
+  for j,l,r in trees:terms[j]+=b*(r if z[j]>0 else l)
+  return sigmoid(sum(terms)),sigmoid(linear(z)),sigmoid(boosted(z)),dict(zip(['Home / baseline']+list(x),terms))
+ return predict,a,b
+
+import unicodedata
+import functools
+@functools.lru_cache(maxsize=6000)
+def norm78(n):
+ return re.sub('[^a-z]','',unicodedata.normalize('NFKD',n.lower()))
+def player78(games,extras,logs):
+ strength=collections.defaultdict(float);talent=collections.defaultdict(float)
+ season=None;history=collections.defaultdict(list);out=[]
+ def profile(t,rep):
+  games=history[t][-25:]
+  counts=collections.Counter();mins=collections.Counter()
+  for game in games:
+   for p in game:
+    n=norm78(p[1]);counts[n]+=1;mins[n]+=p[2]
+  status={norm78(n):v for n,v in rep.items()}
+  delta=0;raw=0;recent=0;absent=0
+  for n,m in mins.items():
+   prior=m/len(games)
+   prob={'Out':0,'Doubtful':.1,'Questionable':.5,'Day-To-Day':.5,'Available':1,'Probable':.9}.get(status.get(n))
+   target=prior if prob is None else prob*m/counts[n]
+   delta+=(target-prior)*(talent[n]+1)/48
+   raw+=target*talent[n]/48
+   recent+=prior*talent[n]/48
+   absent+=(target-prior)*max(0,talent[n])/48
+  return [delta,raw,recent,absent]
+ def live(h,o,reps):
+  return [a-b for a,b in zip(profile(h,reps[0]),profile(o,reps[1]))]+[strength[h]-strength[o]]
+ for day,group in itertools.groupby(games,key=lambda g:g[0]):
+  block=list(group)
+  if season!=block[0][1]:
+   season=block[0][1]
+   for k in strength:strength[k]*=.65
+   for k in talent:talent[k]*=.85
+   history.clear()
+  for _,_,h,o,f,b,i in block:
+   rep=extras.get(i,[None])[0]
+   out.append(live(h,o,rep[2:] if rep else [{},{}]))
+  for _,_,h,o,f,b,i in block:
+   err=max(-18,min(18,f-b))-2.1-strength[h]+strength[o]
+   strength[h]+=.045*err;strength[o]-=.045*err
+   for t,side,sign in [(h,'H',1),(o,'A',-1)]:
+    ps=logs[i,side];history[t].append(ps)
+    for p in ps:
+     _,name,m,_,pts,reb,ast,pm,fga,fta,to,threes,stl,blk=p
+     n=norm78(name);uses=fga+.44*fta+to
+     residual=pts+.48*reb+.8*ast+1.6*stl+.9*blk-.85*uses-.18*m
+     talent[n]+=.032*(residual-.1*m*talent[n])+.009*(pm-sign*(f-b)*m/48)
+ return out,live
+import base64,zlib,hashlib
+def history78(store):
+ store.execute('create table if not exists nba_pretip_v21(uid text primary key,tip integer,reported integer,home text,away text,home_metrics text,away_metrics text)')
+ if store.execute('select count(*) from nba_pretip_v21').fetchone()[0]!=7087:
+  raw=update.download('releases/7.7.1/history.json')
+  if hashlib.sha256(raw).hexdigest()!='80b8ccd08c867064f8103132846c15259e57550896a0cbdfce2e9e8ccf5bf398':raise ValueError('NBA archive checksum mismatch')
+  rows=[]
+  for s in json.loads(raw):
+   for uid,(rep,box) in json.loads(zlib.decompress(base64.b64decode(s))).items():
+    start,stamp,h,o=rep or (None,None,{},{})
+    if stamp and stamp>=start:raise ValueError('Invalid report time')
+    if stamp and start-stamp<900:stamp,h,o=None,{},{}
+    rows.append((uid,start,stamp,json.dumps(h),json.dumps(o),json.dumps(box[0]),json.dumps(box[1])))
+  if len(rows)!=7087:raise ValueError('Incomplete NBA archive')
+  with store:store.executemany('insert or replace into nba_pretip_v21 values(?,?,?,?,?,?,?)',rows)
+ return {uid:([tip,stamp,json.loads(h),json.loads(o)] if stamp and tip-stamp>=900 else None,None) for uid,tip,stamp,h,o in store.execute('select uid,tip,reported,home,away from nba_pretip_v21')}
+
+def calc78(p,z):
+ base=.75*math.log(p/(1-p))+.25*(z[4]+2.1)/6
+ return sigmoid(base+.03683851*z[1]+.10681566*z[3])
+
+def build78(db,store,games,logs,results):
+ data=history78(store)
+ extras={i:data[src.split()[-1]] for i,src in db.execute('select id,source from games where league=103') if src and src.split()[-1] in data}
+ Z,live=player78(games,extras,logs)
+ hist=[];old=[];covered=0
+ for (d,s,h,o,f,b,i),z,(p,y,day) in zip(games[-len(results):],Z[-len(results):],results):
+  if d!=day or y!=(f>b):raise ValueError('NBA dates or outcomes differ')
+  if '2025-07-01'<=d<='2026-12-28':
+   covered+=int(bool(extras.get(i,[None])[0]))
+   hist.append((calc78(p,z),y,d));old.append((p,y,d))
+ return live,hist,old,covered
+
+def save78(store,uid,start,h,o,day,p,data,stamp,live,ready):
+ now=datetime.datetime.now(datetime.timezone.utc)
+ tip=datetime.datetime.fromisoformat(start.replace('Z','+00:00'))
+ # ESPN's current list is only relevant to today's games.
+ valid=now.astimezone(east83).date().isoformat()==day and 0<(tip-now).total_seconds()<=43200 and stamp!='Unavailable' and datetime.datetime.fromisoformat(stamp.replace('Z','+00:00'))<=now
+ reps=[data.get(t,{}) for t in (h,o)] if valid else [{},{}]
+ both=valid and all(t in data for t in (h,o))
+ if not both and store.execute('select 1 from nba_forecast21 where uid=? and both=1',(uid,)).fetchone():return
+ base=calc78(p,live(h,o,[{},{}]))
+ prob=calc78(p,live(h,o,reps)) if both else base
+ with store:
+  when=datetime.datetime.now(datetime.timezone.utc)
+  if when<tip and ready(uid,start,h,o):
+   store.execute('insert or ignore into nba_forecast21 values(?,?,?,?,?,?,?,?,?)',(uid,day,start,when.isoformat(),prob,base,stamp if valid else 'missing',int(both),json.dumps(reps)))
+def card78(store,uid,h,o,x,y):
+ first=store.execute('select created,prob from nba_forecast21 where uid=? order by created limit 1',(uid,)).fetchone()
+ if not first:return ''
+ created,p,base,stamp,both,rep=store.execute('select created,prob,baseline,stamp,both,reports from nba_forecast21 where uid=? order by created desc limit 1',(uid,)).fetchone()
+ state='Awaiting final' if x is None else ('Correct' if (x>y)==(p>=.5) else 'Miss')
+ change=f'Availability moved home by {(p-base)*100:+.1f} percentage points · ESPN {e(stamp)}' if both else 'Incomplete feed or outside same-day window · using team and rotation baseline'
+ return f'<article style="border-left:4px solid var(--mint)"><small>V2.1 · {state} · latest pregame snapshot {e(created[:16])} UTC</small><h3>{e(o)} {1-p:.1%} at {e(h)} {p:.1%}</h3><p>First home estimate {first[1]:.1%} · without status adjustments {base:.1%}. {change}.</p><details><summary>Inputs at forecast time</summary><p>V2 team features, opponent-adjusted margins capped at 18, and a 25-game rotation weighted by prior scoring, shooting volume, assists, rebounds, defensive plays, turnovers and plus/minus. Missing names keep their recent average. Status assumptions for playing are 0% out, 10% doubtful, 50% questionable or day-to-day, 90% probable and 100% available.</p>'+''.join('<p>'+e(t)+' · '+(', '.join(e(k)+' '+e(v) for k,v in r.items()) or 'No entries received')+'</p>' for t,r in zip((h,o),json.loads(rep)))+'</details></article>'
+
+def v2build(db,day,rows,store):
+ key=(day,len(rows),rows[-1],os.stat('atlas.sqlite').st_mtime_ns,os.stat('atlas.sqlite-wal').st_mtime_ns if os.path.exists('atlas.sqlite-wal') else 0)
+ with v2lock:
+  if key in v2cache:return v2cache[key]
+  games=list(db.execute("select day,season,home,away,h,a,id from games where league=103 and day>='2021-10-01' and day<? and h>0 and a>0 and h!=a order by day,season,home,away,h,a",(day,)))
+  if [g[:-1] for g in games]!=sorted(rows):raise ValueError('Sync basketball to include all finals and box scores.')
+  teams={};players=collections.defaultdict(list)
+  def num(s,k):
+   try:return float(s.get(k) or 0)
+   except (ValueError,TypeError):return 0.
+  for i,side,raw in db.execute("select game,side,stats from team_stats where game in (select id from games where league=103 and day<?)",(day,)):
+   teams[i,side]=json.loads(raw)
+  for i,side,pid,name,raw in db.execute("select game,side,player_id,name,stats from player_stats where game in (select id from games where league=103 and day<?)",(day,)):
+   s=json.loads(raw);m=num(s,'Min')
+   if m>0:players[i,side].append((str(pid).split(':')[-1],name,m,str(s.get('Starter')).lower()=='true',*[num(s,k) for k in ('PTS','REB','AST','PlusMinus','FGA','FTA','TO','3PM','STL','BLK')]))
+  hist=collections.defaultdict(list);elo=collections.defaultdict(float);season=None;train=[];test=[]
+  def side(t,venue,d):
+   g=hist[t];recent=g[-15:];days=[(d-r[0]).days for r in g[-8:]]
+   x={'Elo':elo[t],'Rest':min(days[-1],5) if days else 5,'Back to back':int(1 in days),'Games in 4 days':sum(k<=3 for k in days),'Games in 6 days':sum(k<=5 for k in days),'Travel miles':miles(g[-1][1],venue) if days and days[-1]<6 else 0}
+   for n in (3,5,6,10,15,25,100):
+    x['Margin '+(str(n) if n<100 else 'season')]=sum(r[2] for r in g[-n:])/max(min(n,5),len(g[-n:]))
+   x['Venue form']=mean(r[2] for r in g if (t==venue)==(r[1]==t))
+   x['Opponent Elo']=mean(r[3] for r in recent)
+   x['Volatility']=statistics.pstdev([r[2] for r in recent]) if len(recent)>3 else 0
+   for k in ('Efficiency','Allowed','eFG','Opp eFG','Three rate','FT rate','Turnover rate','Forced TO','Rebound share','Assists','Paint','Transition','Bench points','Starter load','Top scorer share','Possessions'):
+    x[k]=mean(r[4][k] for r in recent if k in r[4])
+   x['Rotation continuity']=mean(len(g[-1][5]&r[5]) for r in g[-6:-1])
+   return x
+  def features(d,h,a):
+   u,v=side(h,h,d),side(a,h,d)
+   x={k:u[k]-v[k] for k in u}
+   x['Shooting matchup']=u['Three rate']*v['Opp eFG']-v['Three rate']*u['Opp eFG']
+   x['Pressure matchup']=u['Forced TO']*v['Turnover rate']-v['Forced TO']*u['Turnover rate']
+   return x
+  gaps=0
+  for day0,group in itertools.groupby(games,key=lambda r:r[0]):
+   block=list(group);d=datetime.date.fromisoformat(day0)
+   if season!=block[0][1]:
+    season=block[0][1];hist.clear()
+    for t in elo:elo[t]*=.65
+   for _,_,h,a,f,b,i in block:
+    (train if day0<'2024-07-01' else test).append((day0,features(d,h,a),int(f>b)))
+   for _,_,h,a,f,b,i in block:
+    change=20*((f>b)-sigmoid((elo[h]-elo[a]+65)*math.log(10)/400))
+    for t,o,s,j,m in [(h,a,'H','A',f-b),(a,h,'A','H',b-f)]:
+     ps=players[i,s];vs=players[i,j];z=teams.get((i,s),{});q=teams.get((i,j),{})
+     def val(k):return num(z,k)
+     def opp(k):return num(q,k)
+     def possessions(fn):return fn('FGA')+.44*fn('FTA')+fn('TO')
+     metrics={}
+     if min(val('FGA'),opp('FGA'))>0 and len(ps)>=5:
+      # Offensive rebounds unavailable. Estimate from missed field goals.
+      poss=(possessions(val)+possessions(opp)-.24*(val('FGA')+opp('FGA')-val('FGM')-opp('FGM')))/2
+      poss=max(60,poss)
+      metrics=dict(zip(('Efficiency','Allowed','eFG','Opp eFG','Three rate','FT rate','Turnover rate','Forced TO','Rebound share','Assists','Paint','Transition','Bench points','Starter load','Top scorer share','Possessions'),[100*val('PTS')/poss,100*opp('PTS')/poss,(val('FGM')+.5*val('3PM'))/val('FGA'),(opp('FGM')+.5*opp('3PM'))/opp('FGA'),val('3PA')/val('FGA'),val('FTA')/val('FGA'),val('TO')/poss,opp('TO')/poss,val('REB')/max(1,val('REB')+opp('REB')),val('AST'),val('Paint'),val('FastBreak'),sum(p[4] for p in ps if not p[3]),sum(p[2] for p in ps if p[3]),max(p[4] for p in ps)/max(1,val('PTS')),poss]))
+     else:gaps+=1
+     hist[t].append((d,h,m,elo[o],metrics,{p[0] for p in ps if p[3]},ps,f+b,[sum(v) for v in zip(*(vector80(p) for p in vs))]))
+    elo[h]+=change;elo[a]-=change
+  predict,a,b=v2fit(train)
+  results=[(predict(x)[0],y,d) for d,x,y in test]
+  def run(h,o):return predict(features(datetime.date.fromisoformat(day),h,o))
+  try:v21=build78(db,store,games,players,results)
+  except Exception as exc:return run,hist,results,a,b,gaps,str(exc)
+  v2cache.clear();v2cache[key]=(run,hist,results,a,b,gaps,v21)
+  return v2cache[key]
+
+injcache={}
+def v2injuries():
+ import urllib.request
+ if time.time()-injcache.get('at',0)<55:return injcache['value']
+ with urllib.request.urlopen('https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries',timeout=5) as response:
+  feed=json.loads(response.read(6000000))
+ stamp=feed['timestamp']
+ if not -120<=time.time()-datetime.datetime.fromisoformat(stamp.replace('Z','+00:00')).timestamp()<3600:raise ValueError('Old injury feed')
+ data={t['displayName']:{i['athlete']['displayName']:i['status'] for i in t['injuries']} for t in feed['injuries']}
+ injcache.update(at=time.time(),value=(data,stamp))
+ return data,stamp
+
+def rotation(g,report,question=False):
+ # Baseline minutes include missed games so established absences have little effect.
+ logs=collections.defaultdict(list)
+ for r in g[-10:]:
+  for p in r[6]:logs[p[1]].append(p)
+ active={p[1] for r in g[-5:] for p in r[6]}
+ def total(n,k):return sum(p[k] for p in logs[n])
+ mins={n:total(n,2)/min(len(g),10) for n in sorted(active)}
+ def allocate(exclude):
+  pool={n:v for n,v in mins.items() if n not in exclude}
+  for _ in range(12):
+   if not pool:break
+   scale=240/sum(pool.values())
+   pool={n:min(v*scale,40,mean(p[2] for p in logs[n])+9) for n,v in pool.items()}
+  return pool
+ unavailable={n for n,s in report.items() if s.lower() in ('out','suspended','doubtful') or (question and s.lower() in ('day-to-day','questionable'))}
+ base=allocate(set());adjust=allocate(unavailable)
+ impact=0;proj=[]
+ for n,m in adjust.items():
+  def rate(k):return total(n,k)/total(n,2)
+  proj.append((n,m,mean(p[3] for p in logs[n]),*[rate(k)*m for k in (4,5,6,11,12,13)],(rate(8)+.44*rate(9)+rate(10))*m))
+ for n in mins:
+  delta=adjust.get(n,0)-base[n]
+  impact+=delta*total(n,7)/(total(n,2)+300)
+ return sorted(proj,key=lambda p:-p[1]),max(-6,min(6,impact)),sum(adjust.values())
+
+def v2detail(h,o,games,result,data,stamp,uid):
+ p,linear,tree,terms=result
+ import statistics as st
+ z=st.NormalDist().inv_cdf(max(.001,min(.999,p)))
+ rng=random.Random(uid)
+ total=mean(r[7] for t in (h,o) for r in games[t][-15:])
+ sigma=max(10,min(18,mean(st.pstdev([r[2] for r in games[t][-25:]]) for t in (h,o))))
+ margin=z*sigma
+ sims=sorted(rng.gauss(margin,sigma) for _ in range(5000))
+ out=f'<p>Estimated score · {e(o)} {(total-margin)/2:.1f} at {e(h)} {(total+margin)/2:.1f} · total {total:.1f}. Home margin {margin:+.1f}, simulated middle 80% {sims[500]:+.0f} to {sims[4499]:+.0f}.</p>'
+ out+=f'<p>Home estimates · logistic {linear:.1%} · boosted splits {tree:.1%} · calibrated V2 {p:.1%}. The 5,000 margin simulations illustrate uncertainty using recent volatility. Scores and ranges are illustrative.</p>'
+ out+='<details><summary>Why this forecast?</summary><p>Contributions to home log-odds. Positive favors the home team. Correlated factors can offset each other.</p>'+table(['Factor','Contribution'],[[e(k),f'{v:+.3f}'] for k,v in sorted(terms.items(),key=lambda kv:-abs(kv[1]))])+'</details>'
+ impacts=[];maybe=[];valid=True;roster=''
+ for t in (h,o):
+  report=data.get(t,{})
+  players,delta,minutes=rotation(games[t],report)
+  _,alt,altmin=rotation(games[t],report,True)
+  impacts.append(delta);maybe.append(alt)
+  if min(minutes,altmin)<239:valid=False
+  roster+='<h3>'+e(t)+'</h3><p>'+(', '.join(e(n)+' · '+e(s) for n,s in report.items()) or 'No injury entries received. Availability unconfirmed.')+'</p>'
+  if minutes<239:roster+='<p>Incomplete rotation · insufficient recent minutes.</p>'
+  starters=sorted(players,key=lambda r:(-r[2],-r[1]))[:5]
+  roster+='<p>Projected starters · '+', '.join(e(r[0]) for r in starters)+'</p>'
+  roster+=table(['Player','MIN','Start %','PTS','REB','AST','3PM','STL','BLK','Poss. used'],[[e(n),f'{m:.1f}',f'{s:.0%}']+[f'{v:.1f}' for v in rest] for n,m,s,*rest in players])
+ def scenario(ds):return st.NormalDist().cdf(z+(ds[0]-ds[1])/sigma)
+ if data and valid and h in data and o in data:
+  out+=f'<p>Experimental home scenarios · listed out/doubtful removed {scenario(impacts):.1%} · also excluding day-to-day/questionable {scenario(maybe):.1%}. Uses changes in minutes and heavily discounted plus/minus. Excluded from the V2 backtest.</p>'
+ else:out+='<p>Availability or minutes incomplete. Injury scenarios withheld.</p>'
+ out+='<details><summary>Availability, rotations and player estimates</summary><p>ESPN injuries · '+e(stamp)+'. Recent participants only. Ten-game rates with minutes redistributed for listed absences. Starts estimated from starts per appearance. Trades, restrictions and late scratches can change these estimates.</p>'+roster+'</details>'
+ return out
+
+fits80,metrics80,thresholds80=[[[[-4.808070554190328, 0.11505584855275368, -0.028114166388890003, -0.1472624607043008, 0.04403487464959374, 0.1467633956842321, 0.21475200944650502, 0.8117405043708399, 0.14910972486369645, 0.05200278647208001, -0.22406440514593792], [[-3.8108048858726256, 0.04377755713203504, -0.007468944426410001, -0.04011388659627162, 0.013791287600843813, 0.0555286408512724, 0.03184186282905276, 0.1885729095396667, 0.044180353284150965, 0.012652657786421407, -0.06537037025075787, 0.1097939971399363, 0.15545924255872942], [-4.616477469495633, 0.05747865288821737, -0.00491834775170509, -0.04902133869750114, 0.01051213270159427, 0.08954174599331033, 0.0311506839496067, 0.21637599503316512, 0.03519657465873037, 0.013976299830760786, -0.09389280371881481, -0.7051504245545758, 0.3195507594815733], [-6.205685905030734, 0.05678468271078049, -0.002976281717066684, -0.0400299819000434, 0.0022413902230427993, 0.07421928184983506, 0.04867818453379877, 0.23118588641026347, 0.04164061316314102, 0.017746026034845954, -0.09984137973569777, -1.6730687600491565, 0.3686985101939473], [-8.186781864936957, 0.050785716354674, -0.002353868942976373, -0.04349357577804624, 0.008925943536965915, 0.05883145288182689, 0.017858176423138108, 0.23451354382005782, 0.042371200188144616, 0.025020920915347827, -0.05872092706165627, -2.061263866371278, 0.3701438096724279], [-9.668465115261881, 0.014079162687886042, 0.0014933322993868417, -0.027636916872897106, 0.022218215975842504, 0.05581077942229167, 0.03567768296305645, 0.22231620997274504, 0.025374659261436557, 0.026054799724852796, -0.024647125000625065, -2.5810059233017273, 0.32714589660562754], [-12.430604130491528, -0.029712727188083963, 0.005343697891913448, 0.030107768650768585, 0.01470447063928629, 0.014621513455113054, 0.03901893983948414, 0.15869365156182236, 0.04202038864090895, 0.0325497399566394, 0.034278897839316036, -3.4539571771756297, 0.2312159172752695], [-14.352309719071739, -0.024496931729627813, 0.015782848190385036, 0.02653961218656259, 0.02584998847057765, 0.08337919879926674, 0.03364250905059418, 0.1441482962209167, 0.0381945994159346, 0.03974393323772771, 0.029855593819689056, -3.9027802290032647, 0.2596038089093155]]], [[], [[-0.6052479190903937, 0.003818831929585407, -0.005194796051632678, -0.00920035518560675, 0.014092490710434162, 0.059663096078972966, -0.3296854532171535, 0.30621950233309453, 0.15360209215169085, 0.04949831929337373, 0.3800665460247086, -1.0628980621051454, 0.7691027444812317], [-1.0459409072266683, 0.0036095049868451676, -0.0015074606676553943, -0.0050910564859605045, 0.015248315456356349, 0.046675442655345, 0.07685988167133519, 0.567389683169801, 0.12447298003107814, 0.06826296382673797, 0.05190647955614245, -3.449915623078698, 0.9560322926371961], [-2.6703523870691956, 0.009337928119436038, 0.0014581235724696652, -0.013472415723206293, 0.016490255741128692, 0.05911487621791349, 0.42705253295128076, 0.923744579647724, 0.10288687087305895, 0.07502121026737789, -0.25400869622163874, -4.274959743696935, 0.7270252116578987], [-4.450855802410388, -4.0970913307469145e-05, 0.0058884974152430365, -0.005119914500081991, 0.015048679480359107, 0.09282893952990888, 0.5204995657641844, 0.8728458627008508, 0.0924405282820734, 0.09545886425030801, -0.23503533454755288, -4.018846576203766, 0.5145481140859732], [-5.943889374005443, -0.0075040774733253395, 0.009185265639280729, 0.0024060880524685822, 0.01574306617975657, 0.09250910506825191, 0.5057405724226575, 0.886730851705572, 0.09631054362621673, 0.1022977359724753, -0.08648828187821594, -5.622854908176644, 0.4287086762968642]]], [[-1.4078552875025698, -0.013557994135069562, -0.003703590857004156, -0.03073445950230664, 0.04163148398335739, 0.06029347997912344, 0.1458997777931387, 0.5527037213738896, 0.1417592189060217, 0.04165210967762346, 0.09970124312223266], [[-3.2232520287681914, 0.0006595908140753951, -0.004996729906527789, -0.01548167058974394, 0.027109842106522702, 0.016923706376495602, 0.03075823801316443, 0.2865557471874225, 0.09022598252889905, 0.02734381664190806, 0.0750329247321793, -0.0965630082672865, 0.18870283947872465], [-3.7892929552935826, -0.005300763240506252, -0.0012632828128660816, -0.028240900196616174, 0.03250697373649434, 0.030946407805573048, 0.05154269346395457, 0.33788811180798356, 0.07743196349144461, 0.029586774728708118, 0.047850699911431795, -1.2309003001705416, 0.36370702492269186], [-4.717260349350051, -0.016994037981012868, 0.0027014951193299213, -0.03087207371566965, 0.03703110949523847, 0.06620054612557079, 0.07197617065254083, 0.38768264672953623, 0.06870154274867651, 0.03084359324916432, 0.06878325615654145, -2.443955454844271, 0.44356446095494917], [-5.732816010094745, -0.02368898421629604, 0.009336826702827167, -0.031965577227347663, 0.03719264523636803, 0.05795327330958378, 0.09653953131903321, 0.38303193491183035, 0.08385449196461732, 0.03360375587133279, 0.0724956275752717, -3.394792701584716, 0.5118251502688417], [-7.367427377825169, -0.034687190745910715, 0.012761824813512707, -0.03485183289561467, 0.036395196507131494, 0.12658780996068794, 0.13852485351771124, 0.39068255079029424, 0.09788044690908425, 0.04276366100879407, 0.06487166528046878, -4.00138510452426, 0.4355322979514435]]], [[-0.9161603092810329, 0.010285524345556627, -0.00730346728462168, -0.022687308143622367, 0.0187125491014351, 0.06598924634097023, 0.22157478266663558, 0.6037693148477046, 0.1857876699737029, 0.04280728729300649, -0.058793332998549226], [[-2.9811930245154623, 0.019285517517975317, -0.007648653983519424, -0.018472339146751945, 0.02280696451150843, 0.03233175102395325, -0.0027620151320158102, 0.4926178245653547, 0.12832134694208253, 0.03680733019683329, 0.09740091733161747, 0.6659384320190745, 0.04745713442348622], [-3.753276065876413, 0.027346461950173203, -0.0042623871616665485, -0.03775587125970366, 0.026156400482108585, 0.08258076146942274, 0.02026144540610995, 0.5432055039563962, 0.15908041468590178, 0.05661399787147634, -0.03611950824673966, -1.5747243437256433, 0.4809671943798066], [-4.671829424687882, 0.024484493800926883, -0.00020027273400520187, -0.03440869411728136, 0.022167293957063502, 0.09349338192099428, 0.3237214913546063, 0.6215854878018717, 0.16909845514029903, 0.057741229269655706, -0.29632171091219106, -4.0002432126568115, 0.6427610661818993], [-5.759348780599543, 0.02032641449876392, 0.0035028186607936745, -0.052311851004688235, 0.027063034450106067, 0.15351360927021115, 0.32556668465878125, 0.7108585805381145, 0.15190527819141406, 0.04323307704134856, -0.2624714932734882, -5.081633263276421, 0.5405427643807934], [-8.207519238451322, -0.0011321232329363673, 0.0032717908564685004, -0.04622329925787208, 0.036949819310760065, 0.09575168858703295, 0.2565742041663382, 0.6481004305229838, 0.14123574181048246, 0.06505901983575306, -0.11379585337120761, -4.3810975573853135, 0.28296195632912813]]], [[], [[-1.6183146015879681, 0.000950340707534609, 0.0019918042326590255, -0.005663474554918049, 0.014408895839644218, 0.02287212213725868, -0.4481276825045037, 0.7849730362336461, 0.1386361520852317, 0.11031856397576613, 0.6861429928839202, -0.6653335284025748, 0.40119209289821917], [-2.7919698614487753, -0.004194825452108648, 0.011569872433873717, -0.010593383103238818, 0.020057732669409682, 0.05588588396632903, -0.010614690434841126, 1.250904636316866, 0.2142618244550903, 0.15213172413679069, 0.34652361774118634, -3.5160993325961285, 0.59425807754812], [-4.739413708818845, 0.000470223940028188, 0.020175057856101457, -0.027389176829386717, 0.025189042171932477, 0.08413286490779577, 0.2504028981446075, 1.9712545232102874, 0.21745235622077028, 0.20458073852609973, 0.12682499467361033, -7.5155727867886855, 0.5798879762581234]]], [[-0.18707707150806197, -0.0012020322321373556, -0.001116556292796275, 0.0017074528989151063, 0.010455720468880362, 0.0006898888403937084, 0.07303893538607398, 0.34090626489259734, 0.023696347012296868, 0.03604708182889702, 0.13288301434469874], [[-1.868698663133135, 0.006292395132126931, -0.0020529265912831588, 0.003175363540740995, 0.02332955767907419, -5.6194478011724856e-06, -0.02847351967584676, 0.5956126620657184, 0.03823876059518255, 0.074127968685558, 0.1423329667782864, -0.08221082009749486, 0.13097603605497735], [-3.2682668046328445, 0.0003936777680704418, 0.002244389463078432, -0.002697667040919823, 0.02996728627233576, 0.017790597265373166, 0.16035401706580213, 0.8144355589250365, 0.03389561873124549, 0.09307063212058346, 0.11755017967692034, -1.2566399532973367, 0.25515641014444823], [-4.942350128053638, -0.00045789922980674894, 0.005327644955139688, -0.010961294007695762, 0.03467042522216603, 0.012395752842038026, 0.08774246682898185, 1.1017692232839176, 0.0797191600014789, 0.10351885307531583, 0.3047815872704822, -2.6537680769599494, 0.23082662773674434]]], [[-9.06199822517322, 0.22232674481453418, -0.03868115303828057, -0.29159257241646597, 0.05483701248475094, 0.27622055740745044, 0.16387383608256986, 0.8383839616912385, 0.20788334596216623, 0.05975664863232429, -0.2317488857776946], [[-4.928253560653602, 0.05029732959691073, -0.010370053464457475, -0.05552061050671041, 0.012725118326600773, 0.07126792773313449, 0.016890920447640897, 0.15233449274395838, 0.045287079545996735, 0.012041784534250059, -0.03252499316537346, 0.035460590951976574, 0.10147797732795702], [-5.614177480013723, 0.06574204875597181, -0.006753635593634489, -0.07189021056474935, 0.010424947857557217, 0.1055213746093937, 0.0015174049255201661, 0.16782377629098869, 0.04070241659022658, 0.012808095067632329, -0.042497585306280866, -0.19866670216197246, 0.1962803384599127], [-6.681373924949716, 0.07661373232060985, -0.00387748336217011, -0.08278290890412558, 0.006583277845177109, 0.11046657058654405, 0.025204254828693134, 0.19510871666419247, 0.04060687749931606, 0.013655471288521409, -0.07995305862962146, -0.6424583402048569, 0.21529838235553353], [-8.39665044697907, 0.07362064309344314, -0.0012026145052079508, -0.07834503887201927, 0.009245291601836816, 0.09674323152825953, -0.00026273172980116144, 0.19326260491939942, 0.04495865713384106, 0.017933847860668362, -0.053322967536625916, -1.0691392406520486, 0.2663641041990304], [-9.172820956973741, 0.04545098390882572, 0.00022336916690382115, -0.05022025048199363, 0.00542746507450391, 0.07039455044324723, 0.0062127515598007195, 0.17729053660858435, 0.04503072944298325, 0.017598681317573327, -0.031143932366359216, -1.841278608882184, 0.3341509644290929], [-10.004189026348389, 0.030601451556380145, 0.003026500706638996, -0.05396323466570324, 0.017055194517147834, 0.09243952810428614, 0.01261661202075029, 0.18193156537513955, 0.03767976017152354, 0.015840168711624553, -0.02139573951580977, -2.309410240242572, 0.3199379243138949], [-12.020897157841796, -0.020934888282103534, 0.0031052170602671224, -0.01862267664891504, 0.029093036698532193, 0.05236499438843911, 0.034172551844951354, 0.1511917907030407, 0.03543026636355992, 0.0180834803534284, 0.005743187891576444, -2.3128287247609842, 0.2009663975051875], [-12.013759391283564, -0.029459162306592748, 0.00821583823738744, 0.013186260152183986, 0.003381794590840406, 0.09850392600551454, 0.025420764044894326, 0.12043859324518291, 0.04138631802622267, 0.016130167280522134, 0.021378391467928474, -2.237124087306043, 0.2617342309710833]]], [[], [[-2.042896051445383, 0.021160551887105774, 0.014015759558807647, -0.01713383107833201, 0.030776384108228996, 0.04467240460446189, 0.511775020130276, 4.38681689863851, 0.2682583691379211, 0.2832941701899428, -1.1955961065306773, -3.7322892701381662, 0.9249411596833597]]], [[], [[]]]], [[4.866640176060643, 4.61197884826996, 0.07057108186470577, 0.06825284408033538], [0.9178261401149285, 0.9178261401149285, 0.11874567917838366, 0.11511574250062044], [1.9953508986428659, 1.8929820271426825, 0.10083439968211272, 0.09742211186043974], [1.3887669641765497, 1.359588580511065, 0.0878492651913437, 0.08470506808333775], [0.5133543220442597, 0.5133543220442597, 0.10034004564535191, 0.09718460050291479], [0.7327698985206015, 0.7264243795084974, 0.15064021885316053, 0.14402413293159297], [6.538932021029466, 6.004413742511309, 0.07873531299669886, 0.07597253036987572], [0.10163222887883604, 0.10163222887883604, 0.056221393202102954, 0.05531037701529332], [0.0077057097444675395, 0.0077057097444675395, 0.004522080938990097, 0.004522080938990097]], [[0, 10, 0.16453155336838243, 0.15835004046746912, 0.49730947434821754, 0.49379508497371316], [0, 15, 0.13596005012837756, 0.13160033534647517, 0.3008063827471456, 0.29786648734564125], [0, 20, 0.09244769531727595, 0.08964689514856904, 0.1683318807374491, 0.16276439662550435], [0, 25, 0.05480157720992786, 0.05307348329225868, 0.08664840208523107, 0.08103068834820883], [0, 30, 0.028751185964054286, 0.02793598117861532, 0.041268618301237035, 0.036587602396380974], [0, 35, 0.012541777723438074, 0.0123122481076812, 0.015908122709211797, 0.013968700330113706], [0, 40, 0.004963733341484289, 0.004850925021279118, 0.006149794422121405, 0.005196234258466805], [1, 1, 0.17724427191588213, 0.1717655675054163, 0.587675295283144, 0.5834454089742023], [1, 2, 0.17746856889595305, 0.17187507476462616, 0.3464971189806121, 0.34292089497493583], [1, 3, 0.1264982882993031, 0.12253130397400847, 0.18555454219471337, 0.18272404939479153], [1, 4, 0.0748419855728084, 0.07267284312388578, 0.09429866535231665, 0.09154542120063577], [1, 5, 0.03767528120797164, 0.0367339231351656, 0.0447008595707943, 0.04105025064188776], [2, 4, 0.1843508375106981, 0.17737724348533468, 0.49910105773298097, 0.49620980559970657], [2, 6, 0.14604168602518647, 0.14181613070296734, 0.28167497531668956, 0.2827362758283409], [2, 8, 0.09231134613033379, 0.08925935886822627, 0.14797651629309974, 0.1479704120308106], [2, 10, 0.05341455862574887, 0.05134522918315066, 0.07584860210457685, 0.07525369849614867], [2, 12, 0.028053570118596407, 0.027312597062519768, 0.03595544522939094, 0.035976280718914296], [3, 2, 0.17760241777723437, 0.1699428401573383, 0.5645489334761681, 0.563760850959775], [3, 4, 0.1291393843990708, 0.12447320240273854, 0.2796235395837843, 0.27081550311774055], [3, 6, 0.07386451583323143, 0.07183460531295875, 0.1330638541025424, 0.12357867709988996], [3, 8, 0.03960875412642132, 0.03867344284780153, 0.05917413696774834, 0.05394913803643477], [3, 10, 0.019031253820760485, 0.018601249695851668, 0.025572862589528535, 0.022802298569507273], [4, 1, 0.19396152035701186, 0.18805037608655592, 0.31763353332025845, 0.3188653869666218], [4, 2, 0.0796867526592493, 0.07699972466939822, 0.09608821197290233, 0.0978420344785426], [4, 3, 0.027371863919794594, 0.02650370075279023, 0.029291256405653884, 0.030199290866854137], [5, 1, 0.2366351785059298, 0.22627501785492757, 0.5002547533491764, 0.5], [5, 2, 0.15430353649590414, 0.1474907485140799, 0.1976493848458011, 0.19812935566695195], [5, 3, 0.060981941557647634, 0.0583066324257714, 0.0652021756081051, 0.06501406039858174], [6, 15, 0.15538165423645922, 0.14889459129752952, 0.5539049146464535, 0.5482332803521213], [6, 20, 0.14466375779435137, 0.13935233354170587, 0.4003115138736129, 0.3937522924562905], [6, 25, 0.11832629905856462, 0.11432722463274776, 0.2707544639106346, 0.2612788849492603], [6, 30, 0.08730444125198679, 0.08405175486512788, 0.17410654992543137, 0.16233647145127766], [6, 35, 0.0583582528426458, 0.056870061293306094, 0.10425058271718517, 0.09496882259444919], [6, 40, 0.036136902433060274, 0.03529531175674257, 0.057122571428116484, 0.052634796429881406], [6, 45, 0.019778527326078984, 0.019349992180386865, 0.02958353966873772, 0.02543098178261401], [6, 50, 0.009932669030443821, 0.009638973391459202, 0.01389564666180043, 0.011676244039613645], [7, 1, 0.056221393202102954, 0.05531037701529332, 0.07569387886862221, 0.07601785059298202], [8, 1, 0.004522080938990097, 0.004522080938990097, 0.004608142804743856, 0.005043403839100134]]]
+def vector80(p):
+ pts,reb,ast,three,stl,blk=[p[k] for k in (4,5,6,11,12,13)]
+ count=sum(x>=10 for x in (pts,reb,ast,stl,blk))
+ return [pts,three,reb,ast,blk,stl,pts+reb+ast,int(count>=2),int(count>=3)]
+def adjust80(markets,m,rows,opp,home):
+ if len(rows)<5:return
+ vals=list(map(vector80,rows));minutes=[p[2] for p in rows]
+ def dot(w,x):return w[0]+sum(a*b for a,b in zip(w[1:],x))
+ for k,(w,ws) in enumerate(fits80):
+  v=[r[k] for r in vals]
+  x=[m,len(v),mean(minutes),mean(minutes[-5:]),float(home),markets[k][0],mean(v),mean(v[-5:]),opp[k],mean(v)*m/max(1,mean(minutes))]
+  if w and k<7:markets[k][0]=round(max(0,dot(w,x)),1)
+  rates=[];labels=[]
+  for text,coef in zip(markets[k][1],ws):
+   label,pc=text.split();labels.append(label)
+   h=int(pc[:-1])/100
+   sm=(h*len(v)+.5)/(len(v)+1)
+   rates.append(sigmoid(dot(coef,x+[h,math.log(sm/(1-sm))])) if coef else h)
+  markets[k][1]=[label+' '+format(p,'.1%') for label,p in zip(labels,sorted(rates,reverse=True))]
+def prop_report80():
+ labels=['Points','Threes','Rebounds','Assists','Blocks','Steals','PRA','Double-double','Triple-double']
+ out='<details><summary>Player backtest · 32,716 appearances across 1,647 games</summary><p>Fixed historical evaluation through Dec 28, 2026. Trained on 72,458 player appearances through June 2024. Selected models on 24,354 appearances the following season. Tested from July 2025. Earlier game logs and archived pregame statuses only. The latest available injury report may be closer to tipoff than your live forecast.</p><p>Players must have at least five recent appearances and both teams five prior games. 5,208 forecasts with no minutes and 2,870 appearances without eligible projections were excluded. Error is mean absolute error in the stat. Brier is average squared probability error across thresholds. Lower is better for both.</p>'
+ out+=table(['Stat','Old error','New error','Old Brier','New Brier'],[[labels[k]]+[f'{v:.4f}' if j>=2 else (f'{v:.2f}' if k<7 else '—') for j,v in enumerate(row)] for k,row in enumerate(metrics80)])
+ out+='<details><summary>All 38 targets · forecast versus observed</summary>'+table(['Target','Old Brier','New Brier','Mean estimate','Observed'],[[labels[k]+(' '+str(t)+'+' if k<7 else ''),f'{a:.4f}',f'{b:.4f}',f'{p:.1%}',f'{y:.1%}'] for k,t,a,b,p,y in thresholds80])+'</details></details>'
+ return out
+
+minutes84,models84,metrics84=[[-0.9202659030822247, 0.07947479377709185, -0.005872486259107732, 0.4358060390920837, 0.32574295862339314, -0.10551438829902585, 0.11940775990430563, 0.12078430933479439, -0.024958971723436835, -0.0893462537053261, -1.1843939743497744, 0.11479487653559382, 1.9214530137448695, -0.1401352212865485, 0.03866692382679196, 0.20562971859209772, -0.0076578137116857115, 0.06907335997601279], [[[-5.506005125164064, 0.02180374648314333, -0.005551645888468982, -0.017635227122125362, -0.008504982011904456, 0.17051353309227218, 0.024607925224537794, 0.051147507509027704, -0.02871793103275038, -0.03379046113106727, -0.21563259133223064, 0.2365000992386562, 0.6571189454266477, -0.05781553532439145, -0.010461468056123146, 0.1191432472860403, -0.0010578480970391954, 0.2894963974832092, 0.5199382648574609, -0.055888998203532596, 0.03152740750146482, 0.03267942978465235, 0.0829963149369186, -0.042835639983195235, -0.04438913305528103, 9.728294649267523e-05, 0.04971865023717507, 0.0031855346793052], [[-4.638778779989697, 0.0081228268362178, -0.0029692225663525626, -0.011021861295082787, 0.01674251897381985, 0.06366562489951, 0.011639419954481305, 0.013622956677309325, -0.00797692403722234, -0.013101805897125516, -0.08088855273055262, 0.022144984328009133, 0.19340676835583515, -0.019282865751161168, -0.0020476862132512933, 0.05126399780787016, -0.001086677694197258, 0.06857718597173129, 0.23997387356416222, -0.008221858850340366, -0.0025075960582693286, 0.011230166228151612, 0.020473850880707398, -0.04779485145020244, -0.012706380145401167, 0.007691074172560483, 0.012266064743610439, -0.0035010786599488854, -0.4757049103593976, 0.19340148388521541], [-6.155143763112358, 0.013640301117573658, -0.00026547438588015083, -0.009717507191866046, -0.00016615493731069651, 0.09806063029644618, 0.00672343842914057, 0.015055670553071767, -0.005212678462494735, -0.0048532659403013306, -0.2216948858760183, 0.22039374307807874, 0.12482499074054457, 0.0061568127887030874, -0.005743148492821504, 0.06328017753878998, -0.0010875782450144452, 0.08966100752006258, 0.2733341076420956, -0.02035909700099464, -0.0174550217701741, 0.00987473483031525, 0.008320388487707612, -0.0023354004393343563, -0.008083340730913198, -0.0014733756637651987, 0.013788092538687072, -0.0033711103376848407, -0.969617026939316, 0.27283036893030993], [-8.638780637583059, 0.010044133482006517, 0.0018848858905307433, -0.005502045391850871, 0.006341980192871891, 0.08084186696649395, -0.0017504960222307498, 0.023326814092675275, -0.0012241382948699857, -0.01908054437301535, -0.17790213912725197, 0.06141295686664358, 0.3073939389752027, -0.008648047661698187, -0.005027972534897389, 0.07013917645723468, -0.0012860071358935458, 0.08588584118954858, 0.28370313676424375, -0.013807381181939728, -0.0022594230124696442, 0.008973686636452713, 0.015988467985774805, 0.05332078054024774, 0.003203138039664833, -0.00984372468435257, 0.018416266475918888, -0.0034248781440767494, -0.960294862749149, 0.18984291695487704], [-11.057084333066566, 0.0028433341899122165, 0.002688840476884586, -0.0060614534743555284, 0.007272156088912925, 0.06410037978410402, -0.004242841754292962, 0.020222497012860857, 0.0004603079774981148, -0.012130612239092963, -0.11454437066607089, 0.07161548349080535, 0.26471392698093, 0.008700428360726053, -0.010967260667377845, 0.08532230518954606, -0.0012996471620959813, 0.09398631903199027, 0.2738629005421881, -0.019480151483908248, 0.009695926327022571, 0.008448152214503936, 0.018019990819504, 0.08836597059901677, 0.006571954654301507, -0.01755661656459366, 0.02589003033770004, -0.002758399561281889, -0.8790642113915864, 0.1417420903951157], [-12.072146663194097, -0.01695547665031031, 0.004125808561122106, 0.004551839752636315, 0.00208576376009205, 0.057723227423448105, -0.0008052293844551111, 0.012142129095491274, -0.005518189003752234, -0.0014055990137361888, -0.009644944172426572, 0.17403071591226832, 0.22818550666568377, 0.02207436789014243, -0.012777186174581132, 0.07990430931522519, -0.0009927727308405554, 0.09478352886987255, 0.22211214193795714, -0.034594051369570465, 0.03810867331920565, 0.006842939980735315, 0.03358809665468115, 0.0983954756828533, 0.003800377579337142, -0.013262629899129881, 0.026557699992581965, -0.0016973300594748974, -1.2564645073093492, 0.12726582898368338], [], []]], [[-0.5821113535562374, -0.009344677581659338, -0.0015151099333891448, 0.005606685570945279, -0.0017530505275754223, 0.0378025003402787, 0.0035858202546267953, 0.007259969152549849, -0.0038400589974234857, 0.000792547636686961, -0.10218034937899188, 0.06790943908823131, 0.0828161486464285, 0.0012201001683329574, 0.0009041750974680981, 0.010805623200016278, -0.0002105218443147296, 0.00626808002668715, 0.54877627525086, 0.0394734290000612, 0.25001030486571424, 0.03765137848536843, 0.07230663477848812, 0.010973998783933153, -0.025089575173878026, 0.008979444700152172, 0.039523018684697216, -0.0285260240292998], [[-1.3122238968020747, -0.010858771922174836, -0.00426070071879046, 0.012154401162920239, 0.0044493121273088045, 0.06209340537802691, 0.008375910193415914, 0.013153041619120802, -0.009855253314956264, 0.005813823777465649, -0.2437191763078504, 0.15039388626534742, 0.07061006674820385, 0.0022245649843561695, 0.0027991652844997685, 0.024591850698388543, -0.0007913226693394835, -0.0008865485966971941, 0.2867508173452564, 0.045095611728584166, 0.09335323292524969, 0.052915021965202244, 0.047764015432901825, 0.9055440297048323, -0.20556602036601967, -0.06566623520216885, 0.04787659044533723, -0.08507591254682965, -1.4265575944720794, 0.770533917141177], [-2.521426352320361, -0.0056888416400624, -0.00024615551453673675, 0.0026984250938640254, 0.003679115781328737, 0.0476845703150185, 0.008703446879029159, 0.014468062955896348, -0.008234830015322797, 0.0045253383836626505, -0.13557366725100625, 0.09608919524066138, 0.07392940982578167, 0.017023168357782687, 0.0031085161215178864, 0.028120850385678863, -0.0008872997725744618, 0.0035884233847339317, 1.4401728802672775, 0.06126199139501244, 0.13737592060846335, 0.045265235198931233, 0.06252145614309564, 0.05500107844043307, 0.012000681864322885, -0.004446112364917209, 0.06502999820038458, -0.20778902855497303, -3.0217262470817023, 0.714244369344496], [-4.507149163419351, -0.001096922618155062, 0.002837190541981457, -0.0032628235772918634, 0.006894391091124886, 0.060188585462919886, 0.008513054736090564, 0.010747947229232831, -0.0023302118779620577, -0.005077389497375274, -0.24794661862441542, 0.15740435028390104, 0.12985038792687195, -0.004162435579855382, -0.0012207791014667907, 0.03648939764165002, -0.0008041892410543105, 0.00778294772048238, 1.5826027266713603, 0.06157707156896244, 0.1400598690166618, 0.03481385846988146, 0.05002815840617272, 0.21646625850963358, 0.0929646195842366, -0.029919061944795235, 0.07116608029275699, -0.1784989398056084, -2.4566573933372546, 0.40853087874150423], [-6.5828002128048695, -0.010681201486690134, 0.005967135698200091, -6.29862062267091e-05, 0.002426946139902451, 0.09319052864735305, 0.0033305204979826686, 0.01825691997666009, -0.0007992523943480195, -0.0034201668391451575, -0.13173765392152906, 0.015666227998260798, 0.22168619493245464, 0.00682607900923855, 0.0002344454727196129, 0.03721176239935725, -0.0008642336899096242, 0.008280180415864714, 1.5863940123464013, 0.045985103168897444, 0.23207021346905332, 0.03391555170541356, 0.06799037008161316, 0.3085811200942803, 0.09932740292839523, -0.039091700911722524, 0.09055152020414677, -0.18740413811921805, -1.411172816924542, 0.19151011516199087], [-8.122047999029935, -0.027189606656720246, 0.00934393568875402, 0.01062751655425661, 0.0037363684881511665, 0.09563011286045851, -0.0010259546902208147, 0.01305000364078524, 0.007339406847704157, -0.0034819437034258457, -0.12465192441175749, -0.03923104073514747, 0.3873635340144923, -0.009354854730283439, 0.004041265654092038, 0.04496787296160662, -0.0012936009187949952, 0.02135481207465815, 1.2667571540894982, 0.01783073290450295, 0.4754848956264925, 0.04942254787699211, 0.09637900519414513, 0.6288498268260623, 0.12143079978570318, -0.06573730975509884, 0.09828472485735043, -0.12483897888112322, -3.8070612232339855, 0.19418332082311457]]], [[-1.7566410273518054, -0.02749703579947311, 0.0012771229090303778, -0.01851312700335275, 0.033024968276208, 0.0645299535673709, 0.012376501812025455, 0.019720543596165686, -0.01070787991402241, -0.009693941378488407, -0.01586583108875654, 0.013315614938224151, 0.3103300639763813, -0.014884967924272045, 0.0070522420384628625, 0.039850749261490015, -0.0014184281038708052, 0.008369067261958579, 0.4566661074315211, 0.06370382382825317, 0.20116989472927974, 0.027230137378029786, 0.15688396573467686, -0.12206738377299747, -0.04162146179640173, 0.018048648956905285, 0.04100142865192303, 0.003995850221697696], [[-4.046420905377717, -0.006028471294246741, -0.0006449842140237727, -0.0159010633545678, 0.026677345093709393, 0.020644422755295048, 0.01275955636559559, 0.014725691684897053, -0.010702700804394193, -0.006530486455628242, -0.01903916857212817, -0.040224967669384507, 0.18865621652806377, -0.006011418858854726, 0.004497810546328685, 0.03592643103972237, -0.0012359784212663484, 0.006677977445029446, 0.5799073365273164, 0.04346794872578176, 0.06847451035488626, 0.016732883448878206, 0.09768817766324003, -0.06500665381936997, -0.0022695506721795867, 0.005698305504088737, 0.027177909252278257, -0.023573079713821683, -0.8083072285997638, 0.21482381420714391], [-5.338779515754002, -0.006653236270650496, 0.001642240569077876, -0.045035174719892164, 0.026569128056918054, 0.0343646595082082, 0.01074977950748746, 0.012150265706045823, -0.0035545032252859428, -0.0037558936123235215, 0.026146423289669058, 0.010622087976293191, 0.23699719735495034, -0.009898718984490618, 0.005055866776125971, 0.038110608847961455, -0.001343184650853155, 0.012619428237299966, 0.7214719180937954, 0.023729768981194787, 0.044624887861728545, 0.015976031285460542, 0.11433327385665891, -0.04301542486797846, -0.016024179184373974, -0.001831966128319898, 0.029679287816894013, -0.025923399343208177, -1.1757582143145318, 0.2258877316928884], [-6.84219469834192, -0.018030449811777496, 0.0030503953225002466, -0.04249057619473725, 0.0271518207307774, 0.06709445132655537, 0.007331694618409305, 0.014962870822302667, -0.0026978004441720444, -0.003500054301121946, -0.02825104440699482, -0.030172491589075864, 0.343281930176479, 0.0026248120118136198, 0.00556107291402008, 0.042826275337710266, -0.0015012043426670878, 0.014021725402647999, 0.7713359914852435, 0.026550833227652088, 0.07807469242005922, 0.010361911668594728, 0.09844318466882958, -0.037655468855848084, -0.02567849502659905, 0.00022535956730600817, 0.030817645041317145, -0.025720760009394463, -1.3464658355479315, 0.2123806378172335], [-7.965998051100721, -0.021935697866708116, 0.007852062896612763, -0.04268146036578743, 0.023820139839157164, 0.05649280954873298, -0.0007202607516343537, 0.013629620954214756, 0.003677499989993732, 0.0012131660991439577, -0.036434010603729056, -0.006836471072795097, 0.4548808605402383, 0.012403263480844251, 0.006588744112614914, 0.04497072827236162, -0.0016208015547132682, 0.011640599372116096, 0.6975549408656999, 0.03217550431499137, 0.09303911977009234, 0.015092006073413973, 0.11796911678361828, -0.0345779006199184, -0.010942266582516541, 0.0049012233640995705, 0.03388095779271769, -0.022965502853018013, -1.7118758835357626, 0.28686281234220823], [-9.670637592585617, -0.027122751881474897, 0.011008099060044076, -0.04035468005914853, 0.02512904418686828, 0.11522541511442637, 0.0005247746665699931, 0.0009891150238068892, 0.00482921280600639, -0.00035708707295919356, -0.24199555221653227, 0.1985882955729915, 0.5437861420877073, 0.020784489908927745, 0.00921791288687778, 0.036737887761838485, -0.0015436624006982737, 0.00911993690077682, 0.6476507651372169, 0.036842563570357874, 0.11525516813164924, 0.017967595372021306, 0.1463654777619591, 0.00022532078173913219, 0.01976612117466474, 0.007673540255512356, 0.042574126445807825, -0.020963007349550037, -1.9662661219580422, 0.22542416797964393]]], [[-0.9489377294764543, -0.009109082885911036, -0.002681146002181899, -0.004846691695486102, -0.0015260522804843874, 0.07145412409617743, 0.010483356327672413, 0.007961154208365179, -0.0057948116654328, -0.0034700351774934494, -0.118127203751918, 0.02568724720810763, 0.18488133878964658, -0.007367919072129928, -0.003134975151463239, 0.02545967018278956, -0.00010694128706854717, 0.02382658212156449, 0.47186595315111457, 0.09800027606693008, 0.1811197577732828, 0.029014008696078168, 0.16451178410980058, -0.05209134906450967, -0.013606559569918984, 0.0021249577902903607, 0.03766194292548274, -6.225374318796762e-05], [[-3.3560576883421582, -0.0016823995778359178, -0.0035859028201793023, -0.0008127722733899127, 0.004764534519172881, 0.03753942986279977, 0.015505094790397444, 0.01356169498786812, -0.005953641608733691, -0.0011062564026920881, -0.12081985401706413, -0.01001504879792244, 0.14202742844164035, -0.0031122859299524065, 0.000414589250163928, 0.030735061714425166, -0.0006804167360606584, 0.0184433742395265, 0.6557801858804058, 0.06606414965460146, 0.14426835439068722, 0.013580591377123183, 0.12153407748734532, 0.015457710951124604, -0.018856122804278463, -0.0060495245577136154, 0.032238365596494414, -0.038589209801226425, 0.07929599320503454, 0.08574052505618183], [-5.243456250248181, 0.006866480692597914, -0.0012150616513657766, -0.03151408252818666, 0.012644110715432774, 0.08921766088426238, 0.010065558094317136, 0.009423774110835068, -0.0017112715641107751, 0.0008011426279672814, -0.16703984583515424, -0.03070525097303854, 0.24533246866224329, 0.0006858040910314347, -0.00350236348726203, 0.049624018565962005, -0.0008974625478961084, 0.024568894667116047, 1.0708376150982801, 0.08994391576933655, 0.02406045667360793, 0.016408505379670056, 0.13499758272187098, 0.016479302763176988, -0.00119180862737556, -0.009267168587488234, 0.051726324214940354, -0.06349510599196508, -1.8372968618281726, 0.33017061634301503], [-6.8163237172758055, 0.01182145455662872, 0.0021808600241900295, -0.02509326484828591, 0.008351960578725254, 0.09925510220887945, 0.010135950097510556, 0.005192902958996817, -0.016471014110372766, 0.002908256699823006, -0.417468049393324, 0.18660962616065568, 0.31725064530982483, 0.0222710286055113, -0.007536793047822125, 0.06032660675225307, -0.000926347609928716, 0.02208765197241481, 1.0966529333855037, 0.08121314801044904, 0.005089733363036312, 0.027915619766154927, 0.14927162076038425, 0.1422154078768517, 0.014036987497792693, -0.020670083440945758, 0.05011806677895821, -0.05585112683990898, -2.2263028315901963, 0.30554164437088177], [-8.2214509615315, 0.002105182121697177, 0.0023690476928327053, -0.034208574476996365, 0.01308986884563598, 0.15529150128926406, 0.015545109145102426, 0.007639430851656701, -0.011699678196091905, -0.005573878880620799, -0.5382209304760764, 0.21660074562262469, 0.4297864671584689, -0.0029743120192857286, -0.004519099526213616, 0.06251532252737672, -0.0011337658531168258, 0.018235497871473463, 1.085947262844743, 0.06486938944955459, 0.04644491052683218, 0.01961488105484419, 0.1659585569150699, 0.0666836592334675, -0.004414434494381741, -0.0028501536785039677, 0.03819846186134135, -0.047387720360313655, -1.988082691617042, 0.17174908824403087], [-10.450307471796688, -0.027810205031184136, 0.003300905104525042, -0.017953141650031756, 0.03140244668455555, 0.10071456691027503, 0.01029040602359618, 0.0023450640111411973, -0.017088757860774552, -0.0034689626858232132, -0.420688212219366, 0.044059264635399206, 0.5770627954492702, -0.0005628033142739733, -0.008005361781567133, 0.07611731071657775, -0.0011410904749021874, 0.024111250733508536, 0.7658989626168327, 0.032968093371107954, 0.16451625167295383, 0.034896512829862544, 0.18742077654763215, 0.3024743174270714, 0.014981868571127776, -0.024668561409421908, 0.06096394885618781, -0.025724792156682514, -1.9225356346237408, 0.014845463463344546]]], [[], [[-2.220106504586407, -0.00233715878583879, 0.0020899831974774898, -0.009386570649147179, 0.023544639686307572, 0.02159131793261917, 0.010448636298923834, 0.003924309499515828, -0.0008049203176048122, -0.014448786274850429, 0.09665915935373007, 0.017989231568806493, 0.0525333469738093, -0.01887178393097352, 0.005577819927961863, 0.008294500887553086, -0.0005759449567012006, -0.0017834366255275028, 1.3741605064258486, 0.11147836462693171, 0.24561350799066778, 0.032009461383457775, -0.0501578312175114, 0.3562924455171916, -0.44850933301220325, -0.00635435951199714, 0.11187596016231412, -0.27415817277599114, -0.7957651922022512, 0.29124629067570734], [-4.133929290933695, -0.009362274404097103, 0.010836915157510094, -0.017524945172433033, 0.010754658710723345, 0.05650708938520883, 0.008296113771739402, 0.007903085291988497, -0.003493771094825034, 0.00318662524662613, 0.20231526865907518, 0.021065203267066127, 0.05921153147742929, -0.00037744271735842794, 0.005220433579010532, 0.014185430185532748, -0.0006587582694992622, 1.778757804351673e-05, 2.365531541873424, 0.1684697376769861, 0.2846580919073228, 0.009346221727219967, 0.11918075862933207, 0.09519791307235925, -0.44956078291662677, -0.03309548646550573, 0.1575999613325496, -0.4184339254436845, -2.184735029874704, 0.3009588896335254], [-6.95509037227424, -0.004473853911735532, 0.011048802653310204, -0.03494622296284145, 0.004577176729506559, 0.08517894216378645, 0.006247866319598377, 0.011214727995860017, 0.0051423048777949985, 0.0015325417190294249, 0.1423621552442635, 0.2539090302744842, 0.020366439790743884, -0.007139646679691154, 0.008267227128116044, 0.005723071921195908, -0.0005868763205596839, -0.0050158458862383645, 2.942381042862155, 0.18461134900565646, 0.23978143025782397, -0.00766044278616255, 0.10454759102107798, 0.5244981463166309, -0.15255761665436177, -0.028337927324325794, 0.21104264321574884, -0.47690584136869735, -2.54544795744384, 0.09499828207436564]]], [[-0.2576834766424181, -0.004599466643586724, -5.843777314994985e-05, 0.005712413765242903, 0.010106623284512723, 0.0015186150194585796, 0.002470766009243723, 0.0038541221098311344, -0.001998660335044727, -0.0027329660613486318, -0.023473531623001066, -0.03447895129613102, 0.06273279450327929, -0.00577014158995076, 0.0009074174658590715, 0.006556015763824697, -0.00019718466071954395, 0.0010889369009665253, 0.2573915883652095, 0.003588338845483847, 0.18998000091943493, 0.00973416717712578, 0.04207349907358035, -0.053775199527565494, -0.11396304599612324, 0.00879368649891219, 0.03674326268434349, 0.04378800711842982], [[-2.303203657345513, -0.0028809111205423273, -0.0007896343528437712, 0.013336844579418524, 0.028074178019119413, 0.0011772320880463782, 0.007718619788166302, 0.00831126455207648, -0.00410992152936331, -0.008090335395288443, -0.06774340084961311, -0.1058912926591989, 0.11919795864544967, -0.014481097381374798, 0.002745687098322195, 0.01837011401515021, -0.0006557202449433073, 0.00014855875401285714, 0.7268944035299439, 0.00020568613905155348, 0.13160703360625448, 0.0063332251712945545, 0.07864693580605839, 0.11596631124856875, -0.008065585129653522, 0.0021888873477345794, 0.07662383078993223, -0.12301253837281238, -0.15705292019091652, 0.12775818389167776], [-4.204194492013235, -0.006911247634337383, 0.0026111016244387687, 0.009020209286536292, 0.04113675009704901, 0.01856305430402974, 0.003341918645778326, 0.012997966018778074, -0.0047107838580999475, -0.014063968675368207, -0.10428019712495125, -0.10560334660637671, 0.14931639750082384, -0.01732968897494223, 0.0021693996630073485, 0.023943263695846415, -0.0007591956738044958, -0.0024736153147829586, 1.2432731195091933, 0.0035233323614284506, 0.24074306605371654, 0.009791116265506048, 0.08416237597397856, 0.06382940348887003, -0.22088726632893566, -0.009132085764552541, 0.09581835352509305, -0.20503381818323188, -0.6147865529334303, 0.13460554281921125], []]], [[-9.477544168931413, 0.05485593051469613, -0.004346222597457283, -0.10749586428464084, 0.02788461581039044, 0.3104070749989081, 0.044329929940797985, 0.07817795243879543, -0.046287144110997644, -0.0426304998196103, -0.280234156392693, 0.2696509083452021, 1.1497523582512787, -0.06709210029757527, -0.006733902556245998, 0.18149921429462454, -0.0023740038341983935, 0.15678892945659315, 0.5826048421744983, 0.04696534738671642, -0.00010924663098612776, 0.03293811841544036, 0.14457619904942667, -0.046523738884060487, -0.02819489188478661, -0.012553022446096634, 0.054498940183331325, 0.0018761194625362776], [[-5.815836035970862, 0.007807491134130939, -0.0025650435938294087, -0.02246873531116677, 0.014236394865481252, 0.08220739336656802, 0.012654824793564667, 0.01803860922283489, -0.010886444336207956, -0.006222078705904298, -0.14187413537280824, 0.10006194304699266, 0.2447986535373672, -0.010543563168910324, 0.000768221096338502, 0.05277904452648873, -0.0012206275346437966, 0.023763974170407248, 0.18136176285181954, 0.01161308910068588, 0.005133864087744442, 0.010002330737594451, 0.036960365458639705, -0.020945142764122918, -0.0005921573077700948, -0.0013062892203988062, 0.011220317051674514, -0.001379083694449739, -0.4319847900510481, 0.11570162087850121], [-6.894476025818741, 0.013488327637148245, -0.0011259026885493551, -0.03444310417292823, 0.012599114326788976, 0.11444897470771555, 0.011040510537439489, 0.014213421788459624, -0.00877946473128031, -0.002307171423069268, -0.12351553892974909, 0.10610746950339145, 0.27428199804857295, 0.001506938887999477, -0.0020815963747643934, 0.06288364258909326, -0.001324808687714445, 0.034085818033436, 0.20417898099328866, 0.00824330166257477, -0.004659125713469718, 0.007855097094836313, 0.025101161099735685, -0.008979056384420751, -0.005907165423634751, -0.002600792842502593, 0.01223820075010923, -0.0014250519481667824, -0.6794341407900014, 0.19181582554988538], [-8.582466189175108, 0.018305848958417352, 0.0015287406364759117, -0.04704548234025477, 0.01522033709233837, 0.11692962298936034, 0.0076370693027001, 0.01865339488585525, -0.00483201868604726, -0.008962670654455683, -0.03993172296880784, 0.003121517457689376, 0.3222601495897664, -0.0010208226258828165, -0.0053618957682013, 0.07348236403346567, -0.0013520618321812433, 0.03667130142827282, 0.2332805342355308, 0.010702333495490745, -0.011284666491758648, 0.004744002782471771, 0.023508144533577028, 0.03256078144584743, -0.0020320437826252505, -0.00850092651522772, 0.01289235468785682, -0.00145725191493967, -0.668938289447552, 0.12872500702321163], [-10.453712366805851, 0.011431859967723298, 0.004059077385960775, -0.03473340428786308, 0.021220456503605052, 0.10475075960167819, 0.0020130388149832176, 0.014467551495165347, -0.0003086264917107799, -0.013143310189198124, -0.1923688218151326, 0.1359993349682637, 0.39020712989806366, 0.0016918078768698524, -0.004468445958439376, 0.07448939555106392, -0.0013599621305080242, 0.04568971734645435, 0.20834428237392724, 0.009339432042804852, -0.006589970253491427, 0.006670580340399009, 0.0260488308571064, 0.0338914493256478, 0.00239706988958296, -0.00941201132250228, 0.017364415128875918, -0.0011563217969622359, -0.835918680897489, 0.1633411409038447], [-11.410355884934653, -0.015156774345707398, 0.00760400762706349, -0.007147906809505448, 0.0011381628894591672, 0.07743632669207409, -0.001376783874874873, 0.019992466320435793, 0.0012879622036114772, -0.008296927743117735, -0.11861797905148516, 0.19460547178794213, 0.36479179307102205, 0.007811188268547045, -0.009249097123265264, 0.08286618789988402, -0.0012717197823868837, 0.05307919446491357, 0.17491757836491867, 0.009992303023016819, 0.02260658767368479, 0.006035850285418751, 0.021166453039713914, 0.0871090643464168, 0.014771807586535853, -0.016216585739579292, 0.016850840876807667, -0.000876223242559051, -1.2309783990005172, 0.18780815657694183], [-11.827184563909384, -0.005421854674114266, 0.008224059236118486, -0.02353784527754685, 0.011969783443733985, 0.10000457339666066, -0.005525504929901089, 0.016625714838211722, -0.006643817611313874, -0.0006767691343329667, -0.025517795809329953, 0.26383750448855703, 0.2934654435719978, 0.030983426555260228, -0.011427116242119003, 0.08428171397039289, -0.0011521463542868223, 0.04543364781754879, 0.1614659681841989, 0.0055150371869445965, 0.014401797971372811, 0.005702338202829919, 0.02982280462053718, 0.07010547607563193, 0.007887501042409924, -0.011648486645948721, 0.01479709271130887, -0.00020955347267559812, -1.88623834922656, 0.20070359765688353], [-13.511996242453307, -0.02320319669925535, 0.006966219719172512, -0.007146720175484852, 0.010283347877577119, 0.05583105833567134, 0.0023821647845204508, 0.025058414373743516, -0.011107457607202028, -0.00639781079776401, -0.04393845853204043, 0.21570865775271278, 0.5510471367044659, 0.008024750293159152, -0.008162916194571202, 0.08250369796649171, -0.0013241056670163754, 0.03765153909171681, 0.10530153513149687, 0.005304766292219317, 0.034760623428458565, 0.00047665467783433426, 0.042393095581219495, 0.10628057889256823, 0.0027450147230099154, -0.013668692495659737, 0.017671188922724585, 0.0006202615229099176, -2.599829352635825, 0.1517454702537621], []]], [[], [[-3.7271058306528513, 0.011211545769082194, 0.010780742293599153, -0.026612957031333623, 0.021100994707629682, 0.04619921251080835, 0.0061044672424558424, 0.004295564559515262, -0.013556988610747478, 0.005170666994634407, 0.20557481535782146, -0.0009558730658574911, 0.530427824635563, 0.021838215918866127, -0.0022451144672007966, 0.04294580021762284, -0.0008372740309282543, 0.015403714039521526, 2.1474175955709933, 0.08339800992533904, -0.6865941770869883, 0.07083899659237657, 0.3498069386376742, 2.5821428939558855, -0.1359972408872159, -0.019557965444196985, 0.29238194964723346, 1.6221495351244664, -1.860991253472394, 0.5035192969853998]]], [[], [[-7.485223702378016, 0.0011664131651902968, 0.03110924888400736, 0.03767653204294977, 0.014679975598179634, 0.2509301448452455, 0.0024413917685152426, 0.010535228146653008, -0.015543826089162811, -0.012355578826903657, 0.692687337352263, 0.4723480873315935, 0.2760015593133096, -0.05045887345356846, 0.006559834943747319, 0.023629486011252962, -0.0005352402346848768, 0.05658819665102142, -0.7843756248003851, 0.36701175388665996, -1.6922838943596017, -0.1558611460006611, 1.7965403195807788, 4.816188311410791, 0.0, 0.029051318494298494, -0.7838683495343634, 0.3275267976990296, -0.8082376306367406, 0.6823124118314029]]], [[-6.299638632130687, 0.03897930175489988, -0.004305796739681907, -0.1007069153032515, 0.04171794096585401, 0.23883615527271043, 0.034736394079038516, 0.07007964536724595, -0.038836715971141064, -0.04401262792521319, -0.132879111813868, 0.2543566256983807, 0.9678493476619227, -0.06663315946001884, -0.00313413293434626, 0.15670744656136437, -0.0023189670335188356, 0.13622923378877133, 0.607583855135138, 0.03429542822495843, 0.013003688599648509, 0.0325578251132434, 0.12295376913360852, -0.053542674312099636, -0.028005828460242334, -0.007649092055141596, 0.05944353384136269, 0.0018706903760137992], [[-5.307463756986116, 0.015104483550469732, -0.0020357670481181613, -0.035658378770096595, 0.018290640435391557, 0.08812090000814755, 0.011172703477752408, 0.016875851450284036, -0.008824025549629366, -0.007062332087086875, -0.1508300157453363, 0.172202608681549, 0.18365510871316557, -0.00941221790548415, -0.000596954322636183, 0.05481325811374547, -0.001210321720896052, 0.02782963402544526, 0.240954588132282, 0.010828084049248345, -0.005810067883267363, 0.008531114132262369, 0.01941663485734512, -0.01800671709971064, -0.004981165917154319, -0.0003970192470556203, 0.011711129120749463, -0.0020374999198759713, -0.7403528167332188, 0.17041158287845706], [-6.791863355047862, 0.01663552116763571, 0.000589303152434768, -0.04772065826380311, 0.02072933251314441, 0.08928789986951317, 0.00569583800428988, 0.018536975546217502, -0.006206377386773337, -0.007180426876949094, 0.01183849890567739, 0.028421156243586435, 0.2401626273435728, 0.002324785086935914, -0.0026428184863998803, 0.06202000828504132, -0.0012546490058646421, 0.03515684300676494, 0.24948949180617883, 0.0038079268470818583, -0.010928454642846145, 0.00897097108583661, 0.015541964239979835, 0.00013840788859366653, -0.0037309961863721238, -0.0036996970893167823, 0.01534883269960565, -0.0019968898117446038, -0.6449887766814077, 0.18792109970007068], [-8.60024976480385, 0.010814831698449937, 0.0032870428026337377, -0.04275261729672577, 0.029803980718781653, 0.09420368014538251, 0.00395983528028287, 0.016042280561698256, -0.0021986046837754116, -0.018845602811193764, -0.0932797565999282, 0.06213956993368786, 0.35016065209892683, -0.007500227194484517, -0.003447465870244977, 0.07097613196815579, -0.0013958878585144851, 0.03915120538600329, 0.2561219958803742, 0.0030413160233485792, -0.007403862030374467, 0.006889150581664851, 0.025673152117793956, 0.01864823692343996, 0.0033784343732134363, -0.005711949085839823, 0.01762159369039839, -0.001897400155350409, -0.9707315520364194, 0.16900262578489422], [-10.327847702588983, -0.004513911168334904, 0.007662124147583204, -0.0231460706885436, 0.01704934386357474, 0.06619998953251668, -0.004905225333360722, 0.01777984676442108, -0.004991304412591791, -0.005457415792109802, -0.11635113570251063, 0.2991841426291729, 0.30301032055687843, 0.023881311107741946, -0.005691355302756019, 0.07604447742767995, -0.0013704587307168817, 0.045474415198812464, 0.21828361914881605, 0.003720808544626749, 0.013607009330665353, 0.007219078645698183, 0.02216301161808787, 0.0539348301827076, 0.008744351520807913, -0.014653912837484113, 0.023475705510426655, -0.0015014011669995247, -0.815230934142994, 0.16122371015649808], [-11.67356374075259, -0.024083800749130573, 0.006148262095069524, -0.01817123831647813, 0.00887035889382208, 0.07837989217075012, -0.006114296419044528, 0.022965505389350382, 0.0012431281266036221, 0.0010959383373999399, 0.035796808622095416, 0.21500518837975097, 0.2891824997059681, 0.026299181985900186, -0.008692762947327322, 0.07812220876803747, -0.0012474366146638007, 0.0483337262369487, 0.1905916650361752, -0.0028533397080004208, 0.03093427919345198, 0.003360594786705276, 0.025297680390217573, 0.08661755045770646, 0.005420831874291454, -0.015215548430645823, 0.024893679630612828, -0.0006110086332263418, -1.4459835895302964, 0.14332793558791848], [-13.006530623443734, -0.016956270657953108, 0.007678020204749958, -0.020713663746844663, 0.0008661145808532044, 0.04833463512756289, -0.001234517310987009, 0.02033289338537748, -0.013574206197529439, 0.012643250042663387, 0.1945673788935907, -0.00019360744277238182, 0.4698778844508599, 0.046505699758985344, -0.006742999655884488, 0.0731126808069882, -0.0011710405736807292, 0.049991440785093606, 0.1206721592576168, -0.0021886838813446347, 0.029226905506520833, -3.14097294209327e-05, 0.044605672175073295, 0.1499636868576893, 0.01049357554068078, -0.020978924371175788, 0.026755021206608144, 0.0008441180790368667, -2.1986964360563466, 0.050890502335110846]]], [[-6.722982281699283, 0.018076680400918102, -0.008077451028026318, -0.02725444823048298, -0.004001339417287265, 0.24446638884689018, 0.03226364506926336, 0.0589048288639976, -0.03580489313198023, -0.03211526123152944, -0.3939115609237008, 0.2640691860175083, 0.8406009850193963, -0.05794096313861993, -0.013319966821206774, 0.1431846638691684, -0.0010630761833158532, 0.22267193346539124, 0.5246963588177872, 0.0020419245056912567, 0.04685963853338352, 0.03541471287743774, 0.12280198069103614, -0.026550198473969663, -0.03660935280583104, -0.009808864031301533, 0.060945013455305765, 0.002605820598319048], [[-6.1255333262884175, 0.009757572491507972, -0.0017912830902032599, -0.01927360461441846, 0.014991378412105348, 0.09801944985352658, 0.011956230754958287, 0.011396363446073426, -0.005989869246803735, -0.004471996582184219, -0.1680551810978674, 0.11080087396731778, 0.1985531383738932, -0.004755527587586042, -0.003306838287973864, 0.06151169841047499, -0.0012040773743481545, 0.06067114731407321, 0.21372701230802033, -0.006831769570801087, 0.0009850511301804862, 0.010357764283286048, 0.032676173118804316, -0.004237398332684929, -0.00951813786067391, -0.0026335054427284337, 0.015853957346479895, -0.0019977038101010587, -0.74553605270206, 0.2202677681797158], [-8.130271351898063, 0.01456858868759088, 0.0004418531250380036, -0.01679179884110812, 0.016629586423516307, 0.10952681861232737, 0.0039907044094120514, 0.020153505224627985, -0.006180530860624819, -0.013642804865427311, -0.2127158679333866, 0.04536312884612432, 0.27119741972262307, -0.004752362047299601, -0.0071191131790023735, 0.07638589895687296, -0.0013526355763620807, 0.06419750359994589, 0.25344297133867977, -0.0008054634473665558, -0.004826776204090474, 0.008203978670156528, 0.02303017718127613, 0.03725887862839641, -0.007523081249655164, -0.007375647567456652, 0.017317512248279796, -0.002327871835200787, -0.7432324597399791, 0.17367104225015292], [-9.720170752325759, 0.01152008879220958, 0.002038637839093314, -0.023602337996388417, 0.006303901695280412, 0.08811158100037243, 0.006149120473227614, 0.015107826294376446, 0.0001367432145298825, -0.012770141929307983, -0.22750257881767186, 0.11637047767351509, 0.35666603156341736, -0.00025920215096872736, -0.006950022507327158, 0.08278534765690825, -0.0014077832240121445, 0.05943061659744198, 0.2662665587529412, 0.0077870291350793435, -0.006287100729438249, 0.00528739366603028, 0.024271112067535978, 0.06398054233094248, 0.005537512741620173, -0.010999609274263505, 0.021390489889930985, -0.002489865612332292, -0.8721099917858156, 0.2115300266360128], [-11.663597534936299, -0.011230324437348012, 0.003111295925012932, -0.006455655788939428, 0.014344412123814081, 0.07677712005862045, -0.001195369059607442, 0.013105892250679027, 0.0012390896427815787, -0.011972515933867115, -0.3659273094378345, 0.18230341247867216, 0.4335185774028419, -0.0005846787225803066, -0.014181769115008697, 0.09551190596944951, -0.0012747240539653037, 0.06456696434936894, 0.24230226596499457, -0.0002977888720282058, 0.023233090532047956, 0.007187149560056259, 0.02773419406611162, 0.08653280732153792, 0.011176961759199324, -0.01471491537602248, 0.026349153661358513, -0.0020623285676058785, -1.0519292819909745, 0.17102719472676653], [-12.399287165226209, -0.016157971224773124, 0.006850990654282192, -0.018879011507109925, 0.02214792835846656, 0.10456145816652003, 0.0034403140777625133, 0.013880644804763063, -0.00989921544973281, -0.0047884093699915205, 0.09383324051459027, 0.03169702436139174, 0.31733229629302323, 0.03064809143064284, -0.012882436744974458, 0.08480435127829324, -0.0009906067756465273, 0.045475280520663866, 0.23125968995262625, -0.006350542683465382, 0.025896764623880828, 0.007310440319747857, 0.03245118641475287, 0.09756724362464127, 0.008938189381317123, -0.018002958679712442, 0.0252475214980646, -0.001210588143151536, -1.7239461081697294, 0.19226300598534488], [-14.090780415287107, -0.024386106376842256, 0.00711709775113138, -0.008886393442401386, -0.005125746785735546, 0.08461798163839937, 0.0005776056896696551, 0.029109977754137505, 0.0029408853442668484, -0.0008786083086839698, -0.1422559711938704, 0.12226769935118309, 0.4654580569940261, 0.006353523061488919, -0.01624368896979353, 0.09264380172229533, -0.001093271566049524, 0.044520595927791264, 0.13780277496686594, 0.011252484236490416, 0.03409006978971207, 0.002296185156894603, 0.022204543727920183, 0.13958949371193544, 0.012140297208954175, -0.010754711433412216, 0.029621630087186757, 0.0007903431520185071, -3.07930522299996, 0.1186292927212152]]], [[-2.588204386680691, -0.014028892191854433, -0.0051899329612909995, -0.035909711987714046, 0.02869008932434278, 0.1366863470667245, 0.024933290051407035, 0.02786788203952104, -0.018937672082827074, -0.012564157543796719, -0.11952939455547068, 0.03551489468106033, 0.5005019134601282, -0.020934466439973123, 0.004695147146665589, 0.0633685408118913, -0.0014968279055226788, 0.03104978985504045, 0.4718465404506941, 0.07222960736922557, 0.11820756681457704, 0.01962831195567409, 0.18218969909544105, -0.14574687973091574, -0.04763079992134793, 0.027546026474218034, 0.024479344787351563, 0.003693337924486934], [[-4.276726058874308, -0.0010528878391748663, -0.003057446266212443, -0.02018417044468849, 0.02422470275942666, 0.05355756961659988, 0.018775785068218087, 0.017398890083667594, -0.010665858234957982, -0.011322276515643086, -0.024490698938779164, 0.03311775547450415, 0.16073717017963696, -0.023228320117810262, 0.004394074241938379, 0.03947033705795647, -0.0012153453066506893, 0.020257799382429862, 0.37067259622097515, 0.03987865065693018, 0.055011680718472136, 0.014803151097440993, 0.07765767339552351, -0.09317082618739025, -0.025212455233474, 0.00884096450715292, 0.011967781096495527, -0.007487644041402208, -0.1721295586167845, 0.08896946296663125], [-5.606777679132934, 0.007886938746904701, -0.003741367043887383, -0.04100823233409381, 0.014912810926024301, 0.10005942283406088, 0.014118281215992873, 0.013041019031487248, -0.006953530602597092, -0.004640304872097242, -0.0650523005935146, 0.03316593029018268, 0.27396276760225524, -0.003311694606014287, 0.002034515738878702, 0.047825321496652445, -0.0012723100156380868, 0.02614864458948436, 0.4924795937965609, 0.04122227111580262, 0.004006161299692001, 0.009131970784413562, 0.08511403289278516, -0.05500579763091416, -0.016587436007531004, 0.0029733998210122953, 0.01211121089784002, -0.010542316970052016, -0.8831472006808974, 0.18595751416425235], [-6.720684233531211, 0.002832455491453255, -0.0005750471596429319, -0.049962353299130936, 0.02506564161555375, 0.09078884046082782, 0.00950344772600595, 0.015884602052406223, -0.006527666935205747, -0.008228453041043105, -0.11231907107986706, -0.00788410392721892, 0.3751903065900542, -0.004071153138516293, 0.0016689137253261314, 0.05276003013304215, -0.0013817836092082677, 0.024028733823397493, 0.4840418435709671, 0.024181772035121903, 0.011534761408675496, 0.008841928551413112, 0.09891491187749979, -0.059849129037054416, -0.02113709793921006, 0.0046754125869977875, 0.01626532097335298, -0.010129754646772248, -1.07715561713201, 0.26790665658068535], [-7.920573330762798, -0.002377088294896705, 0.0005059293429036841, -0.04767005321398064, 0.03052279057787158, 0.07773211391712512, 0.003978700264645671, 0.015062595076623414, -0.0050425588701330975, -0.005103517884005506, -0.26832157277951835, 0.06211421917824088, 0.5171426408884497, 0.005497568277772194, 0.0002645656012773706, 0.05600924764612314, -0.0013721427033745069, 0.018664429254991188, 0.4983295741167227, 0.018410621485481622, 0.01592654682683033, 0.010862142359413747, 0.07785587412461872, -0.015470261288963092, -0.015797142033707606, 0.005870502835824983, 0.017797096914925915, -0.0090832058558719, -1.2714300450126332, 0.26210907203361317], [-10.628505869810777, -0.013833030787186925, -0.002415793252820397, -0.03993978197565951, 0.017641148821870047, 0.1456575042229076, 0.003041407230772884, 0.01206209224169289, -0.002072516673569742, 0.0013802774283984813, -0.2715293012977669, 0.015393059521677714, 0.6188361246238689, 0.02033917917557853, 0.0016303875836409432, 0.04973952890284715, -0.0012304807590749927, 0.018544437353646002, 0.48915272181417824, 0.04038534907242994, 0.05021099651554456, 0.005068223925059127, 0.09025356195613388, 0.012442310226150192, -0.002131942409184031, 0.022146717714381342, 0.021760561596733046, -0.008423043146657417, -1.5043773338871467, 0.09944186080721602]]], [[-0.7427542122277901, -0.008698356995662664, -0.0007306524670404849, 0.0012325504083944931, 0.014449530882903, 0.013562793166377304, 0.004922411180743878, 0.0050539121996433815, -0.0025167594840920875, -0.00523875846666139, 0.049646581223664256, -0.01932755569918438, 0.08367132298834368, -0.010285587060594473, 0.0026690360972292646, 0.0075940385118052805, -0.00031558179011122715, -0.0005873424777112848, 0.2692750039480953, 0.03274880604040283, 0.2377639073493835, 0.016221048633564866, 0.03685623377195138, -0.07580007356141244, -0.1629989833626705, 0.016901523730565693, 0.007679588244019984, 0.04966387684567059], [[-2.416273045201496, -0.0036495147264377554, -0.0009814863009759527, 0.004154780043583294, 0.029605653721131792, 0.021704061844555367, 0.011460746441192262, 0.008373915930915701, -0.004490049137216004, -0.011881121446667106, 0.03816683440471123, -0.07093855423382596, 0.11643084682819752, -0.02203736830202842, 0.004606173694240504, 0.017386414160833825, -0.0007294372217511898, -0.0025455415820764423, 0.5602899671373968, 0.045864031672659816, 0.2148281466324774, 0.015043302013707264, 0.03582630212241413, 0.22756920635230476, -0.11934918013356065, -0.02655400398394793, 0.009294538706134807, -0.05071481457237481, -0.0912637333980836, 0.12477143994898514], [-3.9120034962643513, -0.006845261321084661, -0.0001740003191720705, -0.006981375554519428, 0.04383540265142769, 0.01971142538334052, 0.007093602636189618, 0.010125635691531002, -0.0057815010932397454, -0.017975378828175334, 0.07052255564532194, -0.06475121864331439, 0.11959317507630894, -0.02547524751168377, 0.005290554561693224, 0.017728437351997556, -0.0007889575424382558, -0.0023719906470043724, 1.107866790169746, 0.025859300228563156, 0.20058091627256633, 0.02771868728218632, 0.0361446174687125, -0.01761858124711505, -0.13999527174641926, 0.006098317577314816, 0.012934584329460413, -0.11828284580249976, -1.0298001218336432, 0.21624284011071546], [-5.308197539996796, -0.005181756621004182, 0.0022202789262882106, -0.016160275038027454, 0.031161161610477873, 0.02132606807064324, 0.007972609322526704, 0.008688584449538652, -0.0016372384404871403, -0.009752804218493468, 0.06799244451405405, -0.005927937892544069, 0.13255276138792546, -0.01911685929709357, 0.004470717327232978, 0.021382167247563928, -0.0008266796500301034, -0.0023215811302643333, 1.3279376212519134, 0.04757896529292694, 0.16537478776437808, 0.024896863194829692, 0.058475468389504806, -0.060225589694465835, -0.23301606891078588, 0.0019962051579622913, 0.013711314568220239, -0.11228700230717795, -1.3052806855388517, 0.17460348294651915], [-7.362127463287626, -0.006733992744910877, -1.8060478805123262e-05, -0.028164879112148954, 0.01709019845089331, 0.016353862184743228, 0.005852108233473237, 0.014655436130718617, -0.000754254289313788, -0.0009605322907672158, 0.13110878563727124, 0.040849490805317745, 0.15542174103601356, -0.00672048369741612, 0.00489878932006811, 0.019282124212120125, -0.0007301652603682518, -0.001442660230340672, 1.7639470209967907, 0.05683135689169051, 0.185062355063793, 0.02379453580778874, 0.039186992292453135, -0.029066375340361987, -0.215518599232783, 0.022599396587904524, 0.016549612825523235, -0.13779587341856325, -2.1099040547935672, 0.054384084048938436]]], [[0.30892968207121485, -0.003931341292389799, -0.0018260710880077529, -0.00017507175821696773, 0.004010978026694251, -0.021999149306796643, 0.004608723453034082, 0.0037573039452680466, -0.004119966996945771, -0.004279328721752557, -0.03108531706502339, 0.017854470879678078, 0.067283092837631, -0.006520648661916659, -0.0032807316804108707, 0.017401636367542897, -3.748631052927758e-05, 0.03542972130570839, 0.39499194660117176, -0.02860096163949678, 0.12639979482343827, 0.0034579920220689287, 0.08774144927854141, -0.10455720508518669, -0.058738214458051635, 0.01793266362905376, -0.001972957477297044, 0.027138152881880026], [[-1.255022877775534, 0.007001807954632905, -0.0025816222815075464, -0.003431153525256547, 0.01705514934103555, -0.04646205515863801, 0.00819343682913356, 0.009609926176222909, -0.008463163815265932, -0.007696352838155467, -0.0971175763528015, -0.03342055853244943, 0.09867291288406056, -0.01263897244336731, -0.003144355569340679, 0.031158709538112908, -0.00046809018000229996, 0.04098093974002599, 0.7007493570945547, -0.043008008315854225, 0.03927881710160403, 0.006614548505156219, 0.09743340534536063, 0.1970100616598038, -0.11701384962374996, -0.027641944317026653, -0.0006610681892143543, -0.03371812469394044, -0.03311816685823682, 0.12798964891158945], [-2.7707402227440534, 0.0038455646786073683, -0.003082035260940064, -0.005549566629852232, 0.02604566315747857, -0.05288696710782466, 0.00769852842248506, 0.00777972742705578, -0.0060874976714877585, -0.008925114895025104, -0.059402205192632895, -0.04269608066464429, 0.10813156146514512, -0.012211481017666814, -0.005424795029544695, 0.04286033169930127, -0.0006431214379151646, 0.037970202461096954, 1.3931317645828905, -0.014123982683470763, 0.03276279178591929, 0.0036541570661755593, 0.15912541918049522, -0.09304503364288631, -0.05650602258621987, 0.01081901380757143, -0.0016596146479731515, -0.1567983814076884, -1.0303570301131104, 0.1626322908886945], [-3.835668420618175, 0.00818464121947261, -0.0009333529635796939, -0.015670583855898732, 0.03115953930010129, -0.0316143088150588, 0.01030939033443735, 0.009144283920281621, -0.010192661040206856, -0.01230276825310607, -0.11707468940611897, 0.09555979669162153, 0.0731124343007743, -0.0006980681109764334, -0.007475599309955012, 0.05441330112817439, -0.0007767643719517175, 0.03885185866685107, 1.5421978716772125, -0.04072614248400421, -0.020464390551612123, 0.005168962794714336, 0.16022889360100215, -0.05867474279590314, -0.018482841837991235, 0.016777510450878406, -0.005902107020518051, -0.15014634266900648, -1.0130221047057963, 0.16960115661166705], [-5.741919324521563, 0.007782852882779118, 0.0008388028553702558, -0.02468013070408872, 0.04357680144914706, -0.024596810680919894, 0.00901509563276456, 0.00352676988168024, -0.009506704812350143, -0.012052699056504133, -0.22222778642588478, 0.0966832961363481, 0.2108432301186002, 0.009370796002875742, -0.008716830378279227, 0.06202270331729563, -0.0008446879979166063, 0.044718361852920274, 1.973650777168143, -0.025590429195035916, -0.06533542234826822, 0.01211048767242152, 0.09044417822569574, -0.03473627902921227, -0.05613755517885764, 0.0174474941372368, -0.005244963827534772, -0.18597017771340849, -1.1893050914771228, 0.14436472030299194], [-6.969533118153949, -0.028366214181614273, 0.0011644316476920478, 0.0122470437332373, 0.03722267074035957, -0.018822725856014178, 0.013925806258878614, -0.003748768143196883, -0.012266213569868937, -0.002391361245736059, -0.6858443051523863, 0.5767815963077708, 0.4250797683413321, 0.015823240011438568, -0.011461538133086861, 0.07321721056315013, -0.0009968845121477643, 0.0556073521120639, 1.5849067904414278, -0.05962851007141218, 0.30616077561817545, -0.00524851057096727, 0.14112068271085995, 0.062248116287247614, -0.016935045052476567, -0.0031985890408614596, -0.006069063591615567, -0.1752657494978179, -1.8759365704402051, 0.18738859132049054]]]], [[4.6120282456218495, 4.532621769677895, 0.06825258558066827, 0.06717031323686096, 7], [0.9178261401149285, 0.9136968829563146, 0.11511590160777602, 0.11407598906956841, 5], [1.8929838839436224, 1.8717676585699088, 0.09742204651546645, 0.0961733289399682, 5], [1.3597726244801427, 1.348458098674425, 0.08470463514488323, 0.08378655774544565, 5], [0.5133543220442597, 0.5133543220442597, 0.09718464970249012, 0.09671880397970412, 3], [0.7268090041059334, 0.7245334296166787, 0.14402360145902107, 0.14344047598524678, 3], [6.004411661509527, 5.870970428015389, 0.07597251125213962, 0.07458865008711334, 8], [0.10163222887883604, 0.10163222887883604, 0.05531002182418389, 0.05493396267881159, 1], [0.0077057097444675395, 0.0077057097444675395, 0.004522080938990097, 0.004499888708888618, 1], [5.933742101541221, 5.417971329139924, 0.08686325170660636, 0.08216381962444472, 6], [5.39368098462654, 4.961115221821979, 0.07238528757081142, 0.06847811172922524, 6], [2.777951517647947, 2.565336047254491, 0.120810897010637, 0.11348429218730897, 5], [0.9634497206794689, 0.94013035369305, 0.1520523244207727, 0.14528885727167132, 4], [0.9221509881170523, 0.8956338244562845, 0.12047575007947182, 0.11392163182540654, 5]]]
+def values84(p):
+ pts,reb,ast,pm,fga,fta,to,three,stl,blk=p[4:]
+ count=sum(x>=10 for x in (pts,reb,ast,stl,blk))
+ return [pts,three,reb,ast,blk,stl,pts+reb+ast,int(count>=2),int(count>=3),pts+reb,pts+ast,reb+ast,stl+blk,to]
+def shared84(g,report):
+ usage={};lost=[]
+ for r in g[-10:]:
+  for p in r[6]:
+   if report.get(p[1],'').lower() in ('out','suspended','doubtful'):
+    lost.append(p)
+ return [sum(p[2] for p in lost)/min(len(g),10),sum(p[8]+.44*p[9]+p[10] for p in lost)/min(len(g),10)]
+def role84(rows,m,home,miss):
+ f=lambda v:sum(v)/len(v)
+ times=[p[2] for p in rows]
+ starts=[int(p[3]) for p in rows]
+ mean=f(times);last=f(times[-5:])
+ return [m,len(rows),mean,last,float(home),times[-1],f(times[-2:]),max(times[-10:]),min(times[-5:]),f(starts),f(starts[-5:]),starts[-1],f([(x-last)**2 for x in times[-5:]])**.5,miss[0],miss[1],last*miss[1],f([p[8]+.44*p[9]+p[10] for p in rows[-5:]])]
+def item84(v,m,avgm):
+ a=sum(v)/len(v);r=sum(v[-5:])/5
+ return [a,r,a*m/max(1,avgm),v[-1],sum(v[-10:])/min(len(v),10),(sum((x-a)**2 for x in v)/len(v))**.5, min(v),max(v)]
+def tune84(markets,rows,m,opp,home,miss,hits):
+ x=role84(rows,m,home,miss)
+ def dot(w,v):return w[0]+sum(a*b for a,b in zip(w[1:],v))
+ for k,v in enumerate(zip(*(values84(p) for p in rows))):
+  a=item84(v,m,x[2]);b=x+a+[opp[k if k<9 else 0],a[0]**2]
+  w,ws=models84[k]
+  if w:markets[k][0]=round(max(0,dot(w,b)),1)
+  labels=[];rates=[]
+  for j,(s,u) in enumerate(zip(markets[k][1],ws)):
+   label,p=s.split();labels.append(label)
+   h=float(hits[k][j].split()[1][:-1])/100
+   r=(h*len(rows)+.5)/(len(rows)+1)
+   rates.append(sigmoid(dot(u,b+[h,math.log(r/(1-r))])) if u else float(p[:-1])/100)
+  markets[k][1]=[l+' '+format(p,'.1%') for l,p in zip(labels,sorted(rates,reverse=True))]
+ return round(min(42,max(1,dot(minutes84,x))),1)
+def audit84():
+ labels=['Points','Threes','Rebounds','Assists','Blocks','Steals','PRA','Double-double','Triple-double','PTS + REB','PTS + AST','REB + AST','STL + BLK','Turnovers']
+ out='<details><summary>Player forecast test · 32,716 appearances</summary><p>Trained through June 2024, selected on the following season and replayed July 2025 through Dec 28, 2026. Includes players who appeared with at least five prior games. Missed games and players without projections are excluded. Lower is better for average absolute error and Brier probability error. Historical results can differ from live forecasts.</p>'
+ return out+table(['Stat','Prior error','Updated error','Prior Brier','Updated Brier'],[['Minutes','5.93','4.57','—','—']]+[[labels[k],*(['—','—'] if k in (7,8) else [f'{a:.3f}',f'{b:.3f}']),f'{c:.5f}',f'{d:.5f}'] for k,(a,b,c,d,n) in enumerate(metrics84)])+'</details>'
+
+def prop79(g,report,opp=None,home=False,line=None):
+ line=line or {}
+ starters={norm78(n) for n in line.get('starters',[])}
+ if line.get('inactive'):
+  inactive={norm78(n) for n in line['inactive']}
+  report={**report,**{p[1]:'Out' for r in g[-10:] for p in r[6] if norm78(p[1]) in inactive}}
+ miss=shared84(g,report) if g else [0,0]
+ slots,_,total=rotation(g,report)
+ out=[]
+ for name,m,*_ in slots:
+  rows=[p for game in g[-35:] for p in game[6] if p[1]==name and p[2]>0]
+  if not rows:continue
+  wt=[.975**j/(1+((p[2]-m)/9)**2) for j,p in enumerate(reversed(rows))]
+  vals=[]
+  for p in reversed(rows):
+   pts,reb,ast,three,stl,blk=[p[k] for k in (4,5,6,11,12,13)]
+   doubles=sum(v>=10 for v in (pts,reb,ast,stl,blk))
+   vals.append([pts,three,reb,ast,blk,stl,pts+reb+ast,int(doubles>=2),int(doubles>=3)])
+  def avg(v):return sum(x*w for x,w in zip(v,wt))/sum(wt)
+  scale=m/max(1,avg([p[2] for p in reversed(rows)]))
+  markets=[]
+  for col,limits in zip(zip(*vals),[(10,15,20,25,30,35,40),(1,2,3,4,5),(4,6,8,10,12),(2,4,6,8,10),(1,2,3),(1,2,3),(15,20,25,30,35,40,45,50),(1,),(1,)]):
+   markets.append([round(avg(col)*scale,1),[f'{k}+ {avg([v>=k for v in col]):.0%}' for k in limits]])
+  hits=[r[1] for r in markets]
+  if opp is not None:adjust80(markets,round(m,1),rows,opp,home)
+  markets+=extra83(rows,m)
+  est=round(m,1)
+  if opp is not None and len(rows)>=5:
+   est=tune84(markets,rows,est,opp,home,miss,hits+[r[1] for r in markets[9:]])
+  status=report.get(name,'')
+  if norm78(name) in starters:status='Confirmed starter' if line.get('confirmed') else 'Expected starter '+status
+  out.append([name,status,est,len(rows),markets])
+ return out,round(total)
+labstyle="""<style>
+#lab .deck{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,355px),1fr));align-items:start}
+#lab .game{padding:18px;border-radius:18px;background:linear-gradient(135deg,#192535,#111923);font-variant-numeric:tabular-nums}
+#lab .game:has(>details[open]){grid-column:1/-1;border-color:#417666}
+#lab .spread{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#lab .duel{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;align-items:center;gap:10px;margin:14px 0}
+#lab .club{font-weight:650;font-size:16px;line-height:1.24}
+#lab .code{font-size:11px;letter-spacing:.7px;border-radius:9px;text-align:center;background:#263549;padding:10px 0;color:#c3d3e7}
+#lab .pct{font-weight:700;font-size:24px;letter-spacing:-.7px}
+#lab .pick .pct,#lab .pick .code{color:#71ebc6}
+#lab .pick .code{background:#143e39}
+#lab .rail{border-radius:8px;height:6px;background:#41516b;overflow:hidden}
+#lab .rail div{background:#64e9be;height:100%}
+#lab .note{font-size:12px;color:#adbed2;margin:10px 0 14px}
+#lab .game>details{border-top:1px solid #304054;margin:0}
+#lab .game>details>summary{font-weight:600;color:#d5e4f7;padding:12px 0}
+#lab .game>details:first-of-type>summary{color:var(--mint)}
+#lab .game a.box{font-size:12px;color:#b4cafa;text-decoration:underline}
+#lab .chooser{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:18px 0}
+#lab .chooser input{flex:1;min-width:150px}
+#lab .chip{padding:4px 9px;border-radius:20px;color:#bfd0e7;background:#263448;font-weight:600;font-size:12px}
+#lab .game[hidden],#lab [hidden]{display:none}
+#lab .player{margin:0;border-bottom:1px solid #293b50}
+#lab .player summary{display:grid;grid-template-columns:minmax(120px,2fr) repeat(4,minmax(36px,1fr));gap:4px;align-items:center;color:#e7f1fc}
+#lab .player summary span{text-align:right}
+#lab .player small{letter-spacing:.4px;font-size:10px}
+#lab .player summary::-webkit-details-marker{display:none}
+#lab .player summary b:before{content:'+ ';color:var(--mint)}
+#lab .player[open] summary b:before{content:'− '}
+#lab .rates{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 13px}
+#lab .rates span{background:#233247;padding:6px 10px;border-radius:8px}
+#lab .rates b{color:var(--mint);margin-left:6px}
+#lab .audit{border-top:1px solid var(--edge);margin:22px 0}
+@media(max-width:500px){#lab .game{padding:13px}#lab .club{font-size:14px}#lab .pct{font-size:21px}#lab .player summary{font-size:12px;grid-template-columns:minmax(95px,2fr) repeat(4,1fr)}#lab .duel{gap:6px}#lab .chooser input{flex-basis:100%}}
+</style>"""
+def labclock(value):
+ try:return datetime.datetime.fromisoformat(value.replace('Z','+00:00')).astimezone().strftime('%I:%M %p').lstrip('0')
+ except Exception:return 'Unknown time'
+def player82(snap):
+ stamp,teams=snap
+ out='<details class="roster"><summary>Player projections</summary><p>Tap a player for thresholds, defensive stats and milestones. Pregame only · assumes participation. Starter status does not show who is on court now.</p>'
+ for team,(players,m),listed in teams:
+  out+='<h3>'+e(team)+'</h3>'
+  if not listed:out+='<p>Availability unconfirmed</p>'
+  if m<239:out+='<p>Incomplete rotation</p>'
+  for name,status,mins,count,markets in players:
+   out+='<details class="player" data-name="'+e(name)+'"><summary><b>'+e(name)+'<small>'+str(mins)+' min · '+e(status or str(count)+' games')+'</small></b>'
+   for k,label in [(0,'PTS'),(2,'REB'),(3,'AST'),(6,'PRA')]:out+=f'<span><small>{label}</small>{markets[k][0]}</span>'
+   out+='</summary><p>'+str(count)+' appearances'+(' · Small sample' if count<10 else '')+'</p>'
+   for j,(title,(value,rates)) in enumerate(zip(['Points','Threes made','Rebounds','Assists','Blocks','Steals','PRA','Double-double','Triple-double','Points + rebounds','Points + assists','Rebounds + assists','Steals + blocks','Turnovers'],markets)):
+    out+='<strong>'+title+(f' · {value}' if j not in (7,8) else '')+'</strong><div class="rates">'
+    if count>=5:
+     for rate in rates:
+      line,pct=rate.split()
+      out+='<span>'+(line if j not in (7,8) else 'Chance')+'<b>'+pct+'</b></span>'
+    else:out+='Fewer than five games'
+    out+='</div>'
+   out+='</details>'
+ if stamp.startswith('Model 3'):
+  return out+'<details><summary>How projections work</summary><p>'+e(stamp[10:])+'</p><p>Recent minutes, starts, attempts, teammate absences and up to 35 team games inform estimates. The first nine categories also use opponent allowances for that stat. Other combinations use opponent points. Each target is tested separately against the previous method. Minutes assume participation and may sum above 240. New starters without recent appearances may be missing. No live court tracking.</p></details></details>'
+ out+='<details><summary>Projection sources and method</summary><p>'+e(stamp)+'</p><p>Minutes use the last 10 team games. Rates use up to 35 appearances. '
+ out+=('Adjusted estimates include recent form, opponent allowances and home court. Some targets, including triple-doubles, retain historical rates.' if stamp.startswith('Model 2') else 'Original pregame estimates use weighted historical frequencies.')
+ return out+' Added combinations and turnovers use historical frequencies and projected minutes. A displayed 0% or 100% is no guarantee.</p></details></details>'
+def deck82(store,saved,events):
+ tables={r[0] for r in store.execute("select name from sqlite_master where type='table'")}
+ cards=[];won=done=0
+ codes=dict(zip('Hawks Celtics Nets Hornets Bulls Cavaliers Mavericks Nuggets Pistons Warriors Rockets Pacers Clippers Lakers Grizzlies Heat Bucks Timberwolves Pelicans Knicks Thunder Magic 76ers Suns Blazers Kings Spurs Raptors Jazz Wizards'.split(),'ATL BOS BKN CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL PHI PHX POR SAC SAS TOR UTA WAS'.split()))
+ for uid,start,h,o,orig,x,y in saved:
+  rec=store.execute('select prob,detail,created from shadow2 where uid=?',(uid,)).fetchone() if 'shadow2' in tables else None
+  adv=store.execute('select prob,created,both,baseline,reports from nba_forecast21 where uid=? order by created desc limit 1',(uid,)).fetchone() if 'nba_forecast21' in tables else None
+  p=adv[0] if adv else rec[0] if rec else orig
+  snap=props83(store,uid,start)
+  c=events.get(uid,{}).get('competitions',[{}])[0]
+  state=c.get('status',{}).get('type',{}).get('state','')
+  status=game_status(c) if state=='in' else 'Pregame' if state=='pre' else 'Awaiting final'
+  if x is not None:
+   state='post';correct=(x>y)==(p>=.5);won+=correct;done+=1
+   status='Final · '+('Correct' if correct else 'Miss')
+  players=' '.join(r[0] for _,(roster,_),_ in snap[1] for r in roster) if snap else ''
+  code=lambda t:codes.get(t.split()[-1],t[:3].upper())
+  card=f'<article class="game" id="match{uid}" data-state="{e(state)}" data-team="{e(o+" "+h+" "+code(o)+" "+code(h))}" data-players="{e(players)}"><div class="spread"><small>{labclock(start)} · Local</small><span class="chip">{status}</span></div>'
+  for t,ch,role,pts in [(o,1-p,'Away',y),(h,p,'Home',x)]:
+   card+='<div class="duel'+(' pick' if ch>.5 else '')+'"><b class="code">'+e(code(t))+'</b><div class="club">'+e(t)+'<small>'+role+'</small></div><b>'+('' if pts is None else str(pts))+'</b><span class="pct">'+f'{ch:.1%}</span></div>'
+  note=('Availability included' if adv[2] else 'No availability adjustment')+' · '+labclock(adv[1]) if adv else 'Team stats only' if rec else 'Results only'
+  favorite=code(h) if p>.5 else code(o) if p<.5 else 'Even'
+  card+=f'<div class="rail" aria-label="{e(favorite)} · {max(p,1-p):.1%}"><div style="width:{max(p,1-p):.2%}"></div></div><div class="spread note"><span>{note}</span><a class="box" href="?live=nba&amp;event={uid}">Game details ↗</a></div>'
+  card+=detail83(store,uid,h,o)
+  if snap:card+=player82(snap)
+  else:card+='<p>No pregame player snapshot saved.</p>'
+  card+='<details><summary>How the forecast was made</summary>'
+  if adv:
+   card+=f'<p>Opponent-adjusted margins and recent player rotations put {e(h)} at {adv[3]:.1%} before availability adjustments.</p>'
+   if adv[2]:
+    card+=f'<p>Reported availability moved the home estimate by {(p-adv[3])*100:+.1f} percentage points.</p>'
+    for t,r in zip([h,o],json.loads(adv[4])):card+='<p><b>'+e(t)+'</b> · '+(', '.join(e(n)+' ('+e(v)+')' for n,v in r.items()) or 'No entries')+'</p>'
+   card+='<details><summary>Full forecast inputs</summary>'+card78(store,uid,h,o,x,y)+'</details>'
+  elif rec:card+='<p>Based on prior team and player box scores, scoring margins, rest and estimated travel.</p>'
+  else:card+='<p>Only the original results-based estimate was saved. It uses team strength, scoring margins, home court and back-to-backs.</p>'
+  compare=[]
+  for label,val in [('Results · V1',orig),('Team stats · V2',rec[0] if rec else None),('Rotation · V2.1',adv[0] if adv else None)]:
+   if val is not None:compare.append([label,f'{1-val:.1%}',f'{val:.1%}'])
+  if len(compare)==1:
+   cards.append(card+'</details></article>');continue
+  card+='</details><details><summary>Compare models</summary>'+table(['Model',e(code(o)),e(code(h))],compare)
+  if rec:
+   extra=store.execute('select detail from roster2 where uid=? order by created desc limit 1',(uid,)).fetchone() if 'roster2' in tables else None
+   card+='<details><summary>Team model score estimate and analysis</summary>'+(extra[0] if extra else rec[1])+'</details>'
+  cards.append(card+'</details></article>')
+ if not cards:return '<p>No saved forecasts. Open NBA Lab before tipoff with a current archive.</p>'
+ return f'<div class="spread"><h2>{len(cards)} saved matchups</h2><span class="chip">'+(f'{won} correct in {done} finals' if done else 'Pregame win chances')+'</span></div><div class="deck">'+''.join(cards)+'</div><p id="noGames" hidden>No matching games.</p>'
+
+propfirst79=json.loads(zlib.decompress(base64.b64decode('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')))
+def v2panel(db,store,day,rows,saved,events,err,scores):
+ run,games,results,a,b,gaps,v21=v2build(db,day,rows,store)
+ store.execute('create table if not exists nba_forecast21(uid text,day text,start text,created text,prob real,baseline real,stamp text,both integer,reports text,primary key(uid,stamp))')
+ assert len(results)==len(scores)
+ store.execute('create table if not exists shadow2(uid text primary key,day text,created text,prob real,detail text)')
+ store.execute('create table if not exists roster2(uid text,stamp text,created text,detail text,primary key(uid,stamp))')
+ out=''
+ info='<p>The latest saved forecast takes priority. V2.1 uses rotations, V2 uses team statistics and V1 uses game results. All probabilities are experimental.</p>'
+ if isinstance(v21,str):out+='<p>V2.1 paused · '+e(v21)+' · Refresh to retry.</p>'
+ else:
+  live21,recent21,recent2,covered=v21
+  info+=f'<p>NBA archive · 7,087 box score pairs · 7,080 games with reports at least 15 minutes before scheduled tipoff. {covered} of {len(recent21)} comparison games have reports. Historical data via <a href="https://github.com/llimllib/nba_data">nba_data</a> and SportsDataverse. Live ESPN statuses can differ from the final official pregame report.</p>'
+ now=lambda:datetime.datetime.now(datetime.timezone.utc)
+ data={};stamp='Unavailable'
+ def ready(uid,start,h,o):
+  ev=events.get(uid)
+  return day==str(today83()) and ev and not err and ev['date']==start and nba_pair(ev)==(h,o) and ev['status']['type']['state']=='pre' and now()<datetime.datetime.fromisoformat(start.replace('Z','+00:00')) and min(len(games[h]),len(games[o]))>=5
+ if any(ready(*r[:4]) for r in saved):
+  out+='<small>Pregame checks every three minutes while visible</small>'
+  try:data,stamp=v2injuries()
+  except Exception:out+='<p>Injury feed unavailable or stale. Check the last saved timestamp.</p>'
+ ready.model=v21
+ lines=current83(day) if any(ready(*r[:4]) for r in saved) else {}
+ feed,feedstamp=data,stamp
+ alerts=out;out=info+audit84()
+ store.execute('create table if not exists props80(uid text,stamp text,payload text,primary key(uid,stamp))')
+ for uid,start,h,o,v1,x,y in saved:
+  data={};stamp='Unavailable'
+  if ready(uid,start,h,o):
+   result=run(h,o);p=result[0]
+   pair=lines.get((abbr83.get(h.split()[-1]),abbr83.get(o.split()[-1])),[{},{}])
+   data=hybrid83(feed,pair,games,h,o)
+   stamp=feedstamp
+   if any(z.get('confirmed') for z in pair):stamp=now().isoformat(timespec='seconds')
+   if stamp=='Unavailable':stamp=now().isoformat(timespec='seconds')
+   previous=store.execute('select info,stamp from card83 where uid=? order by stamp desc limit 1',(uid,)).fetchone()
+   if previous:
+    prev=json.loads(previous[0])
+    for index,z in enumerate(pair):
+     if prev['lines'][index].get('confirmed') and not z.get('confirmed'):pair[index]=prev['lines'][index]
+    if prev['both'] and not all(t in data for t in (h,o)):
+     data=hybrid83({**prev['reports'],**feed},pair,games,h,o)
+    else:data=hybrid83(feed,pair,games,h,o)
+    if any(z.get('confirmed') for z in pair):stamp=now().isoformat(timespec='seconds')
+   record83(store,uid,start,h,o,day,p,games,lines,feed,feedstamp,ready)
+   newest=store.execute('select stamp from card83 where uid=? order by stamp desc limit 1',(uid,)).fetchone()
+   if previous and newest and previous[1]==newest[0] and store.execute('select 1 from props80 where uid=?',(uid,)).fetchone() and store.execute('select 1 from shadow2 where uid=?',(uid,)).fetchone():continue
+   if not isinstance(v21,str):save78(store,uid,start,h,o,day,p,data,stamp,live21,ready)
+   detail=v2detail(h,o,games,result,data,stamp,uid)
+   with store:
+    if ready(uid,start,h,o):
+     store.execute('insert or ignore into shadow2 values(?,?,?,?,?)',(uid,day,now().isoformat(),p,detail))
+     if data and store.execute('select prob from shadow2 where uid=?',(uid,)).fetchone()[0]==p:
+      store.execute('insert or ignore into roster2 values(?,?,?,?)',(uid,stamp,now().isoformat(),detail))
+  if ready(uid,start,h,o) and day==str(today83()) and (data or not store.execute("select 1 from props80 where uid=?",(uid,)).fetchone()):
+   allowed={t:([mean(v) for v in zip(*(r[8] for r in games[t][-15:]))] or [112,13,44,25,5,8,181,1,.1]) for t in (o,h)}
+   created=now().isoformat()
+   payload=['Model 3 · '+created+' · Injury feed '+feedstamp+(' · Saved availability used' if previous and prev['both'] and not all(t in feed for t in (h,o)) else ''),[[t,prop79(games[t],data.get(t,{}),allowed[o if t==h else h],t==h,pair[0 if t==h else 1]),t in data] for t in (o,h)]]
+   with store:
+    if ready(uid,start,h,o):store.execute('insert or ignore into props80 values(?,?,?)',(uid,created,json.dumps(payload)))
+ pairs=list(store.execute('select p.prob,s.prob,p.hs>p.vs from picks p join shadow2 s on s.uid=p.uid and p.day=s.day where p.hs is not null and p.vs is not null'))
+ def metrics(label,sub):
+  return [label,len(sub),f'{mean((p>=.5)==y for p,y,*_ in sub):.2%}',f'{mean((p-y)**2 for p,y,*_ in sub):.4f}',f'{-mean(math.log(max(1e-12,p if y else 1-p)) for p,y,*_ in sub):.4f}']
+ report=[metrics('Historical V1',scores),metrics('Historical V2',results)]
+ if not isinstance(v21,str) and recent21:
+  report.extend([metrics('Comparison V2',recent2),metrics('Comparison V2.1',recent21)])
+  out+='<p>Comparison window · July 2025 through Dec 28, 2026 or the last available prior game. Used for model comparison. V2.1 adjustments tuned on 2024–25. Results on future games may differ.</p>'
+  group=[]
+  for lo,hi in [(.5,.6),(.6,.7),(.7,.8),(.8,.9),(.9,1.01)]:
+   sample=[(max(p,1-p),(p>=.5)==y) for p,y,d in recent21 if lo<=max(p,1-p)<hi]
+   if sample:group.append([f'{lo:.0%}–{min(hi,1):.0%}',len(sample),f'{mean(p for p,y in sample):.1%}',f'{mean(y for p,y in sample):.1%}'])
+  out+='<details><summary>V2.1 confidence and actual results</summary>'+table(['Favorite','Games','Forecast','Won'],group)+'</details>'
+ matched=list(store.execute('select p.prob,s.prob,f.prob,p.hs>p.vs from picks p join shadow2 s on p.uid=s.uid join nba_forecast21 f on f.uid=p.uid and f.day=p.day and f.start=p.start where p.hs is not null and p.vs is not null and f.created=(select max(created) from nba_forecast21 where uid=p.uid)'))
+ if matched:
+  for j,label in enumerate(['V1','V2','V2.1 latest']):report.append(metrics('Live paired '+label,[(r[j],r[3]) for r in matched]))
+ if pairs:
+  for j in (0,1):report.append(metrics('Saved V'+str(j+1),[(r[j],r[2]) for r in pairs]))
+ out+='<h3>Same-game comparison</h3>'+table(['Model','Games','Accuracy','Brier ↓','Log loss ↓'],report)
+ out+=f'<p>{len(pairs)} paired finals recorded across opened dates. V2 trained through June 2023, calibrated through June 2024. Log-odds multipliers · logistic {a:.1f}, boosted splits {b:.1f}. Zero means excluded. {gaps} team box scores skipped for incomplete inputs.</p>'
+ bins=[]
+ for lo,hi in ((.5,.55),(.55,.6),(.6,.7),(.7,.8),(.8,1.01)):
+  group=[(max(p,1-p),(p>=.5)==y) for p,y,d in results if lo<=max(p,1-p)<hi]
+  if group:bins.append([f'{lo:.0%}–{min(1,hi):.0%}',len(group),f'{mean(p for p,y in group):.1%}',f'{mean(y for p,y in group):.1%}'])
+ return alerts,out+'<details><summary>Historical V2 calibration</summary>'+table(['Favorite','Games','Predicted','Won'],bins)+'</details>'
+
+labcontrols="""<div class="chooser"><input type="search" id="labQuery" aria-label="Find team or player" placeholder="Find a team or player"><select aria-label="Game status" id="labState"><option value="">All games</option><option value="pre">Upcoming</option><option value="in">Live</option><option value="post">Final</option></select><button id="labReset">Clear</button></div>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const query=document.querySelector('#labQuery'), state=document.querySelector('#labState');
+ const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ function filter(){
+  let count=0;
+  const q=clean(query.value);
+  document.querySelectorAll('#lab .game').forEach(g=>{
+   const team=clean(g.dataset.team).includes(q),roster=g.querySelector('.roster');
+   g.hidden=!!((state.value&&state.value!==g.dataset.state)||(!team&&!clean(g.dataset.players).includes(q)));
+   if(!g.hidden)count++;
+   if(roster){
+    if(!g.hidden&&!team){roster.open=true;roster.dataset.auto='1'}
+    else if(roster.dataset.auto){roster.open=false;delete roster.dataset.auto}
+    roster.querySelectorAll('.player').forEach(el=>el.hidden=!team&&!clean(el.dataset.name).includes(q));
+   }
+  });
+  const empty=document.querySelector('#noGames');if(empty)empty.hidden=!!count;
+ }
+ query.oninput=state.onchange=filter;
+ document.querySelector('#labReset').onclick=()=>{query.value=state.value='';filter()};
+ filter();
+ setInterval(async()=>{
+  const cur=document.querySelector('#v2panel');
+  if(document.hidden||!cur||!cur.querySelector('.game:not([data-state="post"])'))return;
+  try{
+   const response=await fetch(location.href,{cache:'no-store'});
+   if(!response.ok)return;
+   const next=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('#v2panel');
+   if(!next||!next.querySelector('.game'))return;
+   const key=d=>d.dataset.name||d.querySelector('summary').textContent;
+   next.querySelectorAll('.game').forEach(game=>{
+    const old=document.getElementById(game.id);if(!old)return;
+    const keys=new Set([...old.querySelectorAll('details[open]')].map(key));
+    game.querySelectorAll('details').forEach(d=>d.open=keys.has(key(d)));
+   });
+   cur.replaceWith(next);filter();
+  }catch(err){}
+ },180000);
+});
+</script>"""
+
+from zoneinfo import ZoneInfo
+from pathlib import Path
+import urllib.request
+east83=ZoneInfo('America/New_York')
+def today83():return datetime.datetime.now(east83).date()
+def utc83():return datetime.datetime.now(datetime.timezone.utc)
+def parse83(t):return datetime.datetime.fromisoformat(t.replace('Z','+00:00'))
+def store83():
+ c=sqlite3.connect('nba-tests.sqlite',timeout=20)
+ c.executescript("""
+ create table if not exists picks(uid text primary key,day text,start text,home text,away text,prob real,created text,hs integer,vs integer);
+ create table if not exists card83(uid text,stamp text,day text,start text,home text,away text,p real,raw real,info text,primary key(uid,stamp));
+ create table if not exists finals83(uid text primary key,day text,source text,body text);
+ create table if not exists jobs83(day text primary key,stamp text,message text);
+ create table if not exists slate83(uid text primary key,day text,start text,home text,away text,state text);
+ """)
+ with c:
+  for uid,(start,h,o,p) in nba_first.items():c.execute("insert or ignore into picks values(?,?,?,?,?,?,?,null,null)",(uid,'2026-12-29',start,h,o,p,nba_time))
+ return c
+
+abbr83=dict(zip('Hawks Celtics Nets Hornets Bulls Cavaliers Mavericks Nuggets Pistons Warriors Rockets Pacers Clippers Lakers Grizzlies Heat Bucks Timberwolves Pelicans Knicks Thunder Magic 76ers Suns Blazers Kings Spurs Raptors Jazz Wizards'.split(),'ATL BOS BKN CHA CHI CLE DAL DEN DET GSW HOU IND LAC LAL MEM MIA MIL MIN NOP NYK OKC ORL PHI PHX POR SAC SAS TOR UTA WAS'.split()))
+def lineups83(day):
+ url='https://stats.nba.com/js/data/leaders/00_daily_lineups_'+day.replace('-','')+'.json'
+ with urllib.request.urlopen(url,timeout=8) as f:games=json.loads(f.read(2000000))['games']
+ out={}
+ for g in games:
+  if str(g.get('gameStatus'))!='1':continue
+  pair=[];teams=[]
+  for t in ('homeTeam','awayTeam'):
+   team=g[t];pair.append(team['teamAbbreviation']);players=team['players']
+   active=[p for p in players if p.get('position') and p.get('rosterStatus')=='Active']
+   confirmed=len(active)==5 and all(p['lineupStatus']=='Confirmed' for p in active)
+   teams.append(dict(confirmed=confirmed,starters=[p['playerName'] for p in active],inactive=[p['playerName'] for p in players if p.get('lineupStatus')=='Confirmed' and p.get('rosterStatus')=='Inactive'],roster=[p['playerName'] for p in players if p.get('lineupStatus')=='Confirmed']))
+  out[tuple(pair)]=teams
+ return out
+def marks83(p):
+ pts,reb,ast,three,stl,blk,to=p
+ doubles=sum(x>=10 for x in [pts,reb,ast,stl,blk])
+ return [pts,three,reb,ast,blk,stl,pts+reb+ast,int(doubles>=2),int(doubles>=3),pts+reb,pts+ast,reb+ast,stl+blk,to]
+stats83=['PTS','3PM','REB','AST','BLK','STL','PRA','DD','TD','PR','PA','RA','STL+BLK','TO']
+def extra83(rows,m):
+ vals=[marks83([p[j] for j in (4,5,6,11,12,13,10)]) for p in rows]
+ out=[]
+ for j,limits in enumerate([(15,20,25,30,35,40),(15,20,25,30,35,40),(5,8,10,12,15),(1,2,3,4),(1,2,3,4,5)],9):
+  arr=[v[j] for v in vals]
+  out.append([round(mean(arr)*m/max(1,mean(p[2] for p in rows)),1),[f'{k}+ {mean(v>=k for v in arr):.1%}' for k in limits]])
+ return out
+
+def simulate83(uid,games,h,o,prob):
+ # Bootstrap paired scoring deviations, preserving within-game scoring correlation.
+ totals=[r[7] for t in (h,o) for r in games[t][-20:]]
+ total=mean(totals)
+ pool=[]
+ for t,sign in ((h,1),(o,-1)):
+  history=games[t][-30:];avg=mean(r[2] for r in history);pace=mean(r[7] for r in history)
+  pool.extend(((r[2]-avg)*sign,r[7]-pace) for r in history)
+ rng=random.Random(uid);diffs=[];sums=[]
+ for _ in range(5000):
+  diff,sc=rng.choice(pool)
+  diffs.append(diff+rng.gauss(0,2));sums.append(total+sc+rng.gauss(0,3))
+ diffs.sort()
+ margin=-diffs[min(4999,max(0,int((1-prob)*5000)))]
+ return dict(total=round(total,1),margin=round(margin,1),home=round((total+margin)/2,1),away=round((total-margin)/2,1),blow=mean(abs(v+margin)>=20 for v in diffs),close=mean(abs(v+margin)<=5 for v in diffs),low=round(sorted(sums)[500]),high=round(sorted(sums)[4499]))
+def record83(c,uid,start,h,o,day,p,games,lines,data,stamp,ready):
+ if not ready(uid,start,h,o):return
+ when=utc83()
+ if when.astimezone(east83).date().isoformat()!=day:return
+ pair=lines.get((abbr83.get(h.split()[-1]),abbr83.get(o.split()[-1])),[{},{}])
+ prev=c.execute('select info from card83 where uid=? order by stamp desc limit 1',(uid,)).fetchone()
+ if prev:
+  old=json.loads(prev[0])
+  for j,z in enumerate(pair):
+   if old['lines'][j].get('confirmed') and not z.get('confirmed'):pair[j]=old['lines'][j]
+  if old['both'] and not (h in data and o in data):data={**old['reports'],**data}
+ reports={t:dict(data.get(t,{})) for t in (h,o)}
+ for t,z in zip([h,o],pair):
+  if not z.get('confirmed'):continue
+  names={norm78(p[1]):p[1] for r in games[t][-25:] for p in r[6]}
+  for n in z['starters']+z['inactive']:
+   for k in list(reports[t]):
+    if norm78(k)==norm78(n):reports[t].pop(k)
+   reports[t][names.get(norm78(n),n)]='Available' if n in z['starters'] else 'Out'
+ both=all(t in data or z.get('confirmed') for t,z in zip((h,o),pair))
+ raw=p
+ if not isinstance(ready.model,str):
+  model=ready.model[0]
+  raw=calc78(p,model(h,o,[reports[h],reports[o]] if both else [{},{}]))
+ # Evaluate a calibration candidate separately, using only earlier settled dates.
+ prior=list(c.execute("""select f.raw,p.hs>p.vs from card83 f join picks p on f.uid=p.uid where p.hs is not null and f.day<? and f.stamp=(select max(stamp) from card83 where uid=f.uid)""",(day,)))
+ bucket=[(max(v,1-v),(v>=.5)==bool(y)) for v,y in prior if int(max(v,1-v)*10)==int(max(raw,1-raw)*10)]
+ alt=raw
+ if len(bucket)>=30:
+  adj=sum(y-v for v,y in bucket)/(len(bucket)+100)
+  alt=min(.99,max(.01,raw+adj*(1 if raw>=.5 else -1)))
+ info=dict(propVersion=3,lines=pair,both=both,feed=stamp,reports=reports,sim=simulate83(uid,games,h,o,raw),count=len(bucket),model='team' if isinstance(ready.model,str) else 'rotation')
+ last=c.execute('select stamp,info,raw from card83 where uid=? order by stamp desc limit 1',(uid,)).fetchone()
+ if last and json.loads(last[1]).get('propVersion')==3 and json.loads(last[1]).get('court') and json.loads(last[1])['lines']==pair and json.loads(last[1])['reports']==reports and last[2]==raw and (when-parse83(last[0])).total_seconds()<3600:return
+ try:info['court']=court83(day,h,o,pair,games)
+ except Exception:info['court']={}
+ with c:
+  if ready(uid,start,h,o) and utc83()<parse83(start):
+   c.execute('insert or ignore into card83 values(?,?,?,?,?,?,?,?,?)',(uid,when.isoformat(),day,start,h,o,alt,raw,json.dumps(info)))
+def result83(uid,b,h,o):
+ match=b['header']['competitions'][0]
+ if str(match['id'])!=uid or not match['status']['type']['completed']:raise ValueError('Awaiting final')
+ sides={t['homeAway']:t for t in match['competitors']}
+ final={'score':[],'teams':{},'periods':[]}
+ for t,side in zip((h,o),('home','away')):
+  part=sides[side]
+  if t!=part['team']['displayName']:raise ValueError('Team mismatch')
+  score=int(part['score']);final['score'].append(score)
+  players={}
+  for team,_,p,stats in monitor.boxlines(b):
+   if team['id']!=part['team']['id']:continue
+   if not stats.get('PTS','').isdigit():continue
+   name=p['athlete']['displayName'];key=norm78(name)
+   if key in players:raise ValueError('Ambiguous player')
+   line=[int(stats[k].split('-')[0]) for k in ['PTS','REB','AST','3PT','STL','BLK','TO']]
+   pm=stats.get('+/-','')
+   if stats.get('MIN') in ('0','0:00','00:00','') and not any(line):continue
+   players[key]=[name,marks83(line),stats.get('MIN',''),p.get('starter',False),int(pm) if re.fullmatch('[+-]?[0-9]+',pm) else None]
+  if len(players)<5 or sum(p[1][0] for p in players.values())!=score:raise ValueError('Player totals do not reconcile')
+  final['teams'][t]=players
+ if min(final['score'])<=0 or final['score'][0]==final['score'][1]:raise ValueError('Invalid score')
+ periods={}
+ for play in b.get('plays',[]):
+  if 'homeScore' in play and 'awayScore' in play:periods[int(play['period']['number'])]=[int(play['homeScore']),int(play['awayScore'])]
+ if periods and periods[max(periods)]==final['score']:final['periods']=[periods[k] for k in sorted(periods)]
+ return final
+def props83(c,uid,start):
+ snapshots=[]
+ for table in ('props80','props79'):
+  if not c.execute('select 1 from sqlite_master where name=?',(table,)).fetchone():continue
+  for payload, in c.execute('select payload from '+table+' where uid=? order by stamp desc',(uid,)):
+   snap=json.loads(payload)
+   try:t=parse83(snap[0].replace('Model 2 · ','').replace('Model 3 · ','').split(' · ')[0])
+   except ValueError:continue
+   if t<parse83(start):snapshots.append((t,snap));break
+ if uid in propfirst79:
+  snap=propfirst79[uid];t=parse83(snap[0].split(' · ')[0])
+  if t<parse83(start):snapshots.append((t,snap))
+ return max(snapshots,key=lambda r:r[0])[1] if snapshots else None
+def grade83(c):
+ todo=list(c.execute('select uid,day,start,home,away from picks where uid not in (select uid from finals83) order by day desc'))
+ errors=[]
+ for uid,day,start,h,o in [x for x in todo if (utc83()-parse83(x[2])).total_seconds()>5400][:15]:
+  if monitor.pause.is_set():break
+  try:
+   b=monitor.espn('nba',uid)
+   if not b['header']['competitions'][0]['status']['type']['completed']:
+    if (utc83()-parse83(start)).total_seconds()>21600:errors.append(h+' · unresolved final')
+    continue
+   result=result83(uid,b,h,o)
+   scheduled=parse83(b['header']['competitions'][0]['date'])
+   if abs((scheduled-parse83(start)).total_seconds())>3600:raise ValueError('Rescheduled game')
+   with c:
+    c.execute('insert or ignore into finals83 values(?,?,?,?)',(uid,day,'ESPN',json.dumps(result)))
+    c.execute('update picks set hs=?,vs=? where uid=?',(*result['score'],uid))
+  except Exception as ex:errors.append(h+' · '+str(ex)[:90])
+ return errors
+lines_cache83={}
+def current83(day):
+ if day!=str(today83()):return {}
+ if lines_cache83.get('day')!=day or time.time()-lines_cache83.get('at',0)>55:
+  try:value=lineups83(day)
+  except Exception:value={}
+  lines_cache83.update(day=day,at=time.time(),value=value)
+ return lines_cache83['value']
+def hybrid83(data,pair,games,h,o):
+ res={k:dict(v) for k,v in data.items() if k in (h,o)}
+ for t,z in zip((h,o),pair):
+  if not z.get('confirmed'):continue
+  current=res.setdefault(t,{})
+  names={norm78(p[1]):p[1] for r in games[t][-25:] for p in r[6]}
+  for n in z['starters']+z['inactive']:
+   for k in list(current):
+    if norm78(k)==norm78(n):current.pop(k)
+   current[names.get(norm78(n),n)]='Available' if n in z['starters'] else 'Out'
+ return res
+
+def detail83(store,uid,h,o):
+ row=store.execute('select stamp,info from card83 where uid=? order by stamp desc limit 1',(uid,)).fetchone()
+ if not row:return ''
+ at,info=row[0],json.loads(row[1]);v=info['sim']
+ out='<details><summary>Lineups &amp; score range</summary><small>Pregame · '+labclock(at)+'</small>'
+ for team,line in zip([h,o],info['lines']):
+  label='Confirmed' if line.get('confirmed') else 'Expected' if line.get('starters') else 'Unavailable'
+  out+='<p><b>'+e(team)+'</b> · '+label+'<br>'+e(', '.join(line.get('starters',[])))+'</p>'
+  if line.get('inactive'):out+='<p>Confirmed inactive · '+e(', '.join(line['inactive']))+'</p>'
+ out+=f"<p>Estimated score · {e(o)} {v['away']} at {e(h)} {v['home']}<br>Combined points · {v['total']} · middle 80% {v['low']}–{v['high']}<br>Within 5 points · {v['close']:.0%} · Margin of 20+ · {v['blow']:.0%}</p>"
+ return out+'<p>5,000 experimental draws from recent scoring and margin variation, centered on the pregame win forecast. NBA starter labels are separate from projected minutes.</p></details>'+courtview83(info)
+
+job83=threading.Lock();wake83=threading.Event()
+off83=Path('nba-auto.off')
+def sync83(day,warnings):
+ if not Path('basket.enabled').exists() or monitor.pause.is_set():return
+ if not monitor.lock.acquire(False):return
+ try:
+  with closing(sqlite3.connect('atlas.sqlite',timeout=15)) as db:
+   yr=day.year+int(day.month>=9)
+   latest=db.execute('select max(day) from games where league=103').fetchone()[0]
+   if not latest or latest>=str(day-datetime.timedelta(days=1)):return
+   if db.execute("select 1 from hoops where league=103 and year=? and julianday('now','localtime')-julianday(checked)<0.125",(yr,)).fetchone():return
+   with db:
+    issue=monitor.bseason(db,103,yr)
+    db.execute('insert or replace into hoops values(?,?,?,?)',(103,yr,datetime.datetime.now().isoformat(timespec='minutes'),issue))
+    if issue:warnings.append('Basketball sync · '+issue)
+ except Exception as ex:warnings.append('Basketball sync · '+str(ex)[:100])
+ finally:monitor.lock.release()
+def cycle83():
+ if not job83.acquire(False):return
+ day=today83();warnings=[]
+ try:
+  with closing(store83()) as c:
+   with closing(sqlite3.connect('file:atlas.sqlite?mode=ro',uri=True,timeout=10)) as archive:
+    with c:
+     for d,team,visitor,src in archive.execute("select day,home,away,source from games where league=103 and day>='2026-12-29' and day<?",(str(day),)):
+      key=(src or ' ').split()[-1] if (src or '').strip() else ''
+      if key.isdigit():c.execute("insert or ignore into slate83 values(?,?,?,?,?,'post')",(key,d,None,team,visitor))
+   try:
+    board,_,err=monitor.scoreboard('nba','',day.strftime('%Y%m%d'))
+    if err:raise ValueError(err)
+    with c:
+     for ev in board['events']:
+      h,o=nba_pair(ev)
+      if parse83(ev['date']).astimezone(east83).date()!=day:continue
+      c.execute('insert or replace into slate83 values(?,?,?,?,?,?)',(str(ev['id']),str(day),ev['date'],h,o,ev['status']['type']['state']))
+    near=[r for r, in c.execute("select start from slate83 where day=? and state='pre'",(str(day),)) if 0<(parse83(r)-utc83()).total_seconds()<=43200]
+    global fast84
+    if any(0<(parse83(t)-utc83()).total_seconds()<=1800 for t in near):fast84=time.time()+190
+    if near and not monitor.pause.is_set():
+     if min((parse83(t)-utc83()).total_seconds() for t in near)>900:sync83(day,warnings)
+     with closing(sqlite3.connect('file:atlas.sqlite?mode=ro',uri=True,timeout=15)) as db:
+      prior=db.execute('select max(day) from games where league=103 and day<?',(str(day),)).fetchone()[0]
+      if prior and prior<str(day-datetime.timedelta(days=1)):warnings.append('Archive through '+prior+' · check for missing finals')
+      output=nba_lab(db,{'nbalab':str(day)})
+      if 'New estimates paused' in output or 'New forecasts are paused' in output:warnings.append('Forecasts paused. Check NBA Lab and sync basketball.')
+      if 'V2.1 paused' in output:warnings.append('Rotation forecast unavailable')
+      if 'Injury feed unavailable' in output:warnings.append('Injury feed unavailable')
+      if not current83(str(day)):warnings.append('Starter feed unavailable')
+      if not c.execute('select 1 from card83 where day=?',(str(day),)).fetchone():warnings.append('No new rotation snapshots. Check archive dates.')
+   except Exception as ex:warnings.append('Schedule or forecast · '+str(ex)[:140])
+   warnings.extend(grade83(c))
+   lost=sum(not start or parse83(start)<utc83() for start, in c.execute("select start from slate83 where day>=? and uid not in (select uid from picks)",(str(day-datetime.timedelta(days=1)),)))
+   if lost:warnings.append(str(lost)+' recent games without a pregame forecast')
+   with c:c.execute('insert or replace into jobs83 values(?,?,?)',(str(day),utc83().isoformat(),' · '.join(warnings[:5]) or 'Checked'))
+ finally:job83.release()
+fast84=0
+def loop83():
+ while True:
+  try:
+   if (wake83.is_set() or not off83.exists()) and not monitor.pause.is_set():
+    wake83.clear();cycle83()
+  except Exception as ex:
+   with open('nba-performance.log','a') as f:f.write(str(utc83())+' '+str(ex)[:200]+'\n')
+  wake83.wait(60 if time.time()<fast84 else 180 if 11<=utc83().astimezone(east83).hour<=23 else 900)
+  if monitor.pause.is_set():time.sleep(10)
+
+def percent83(x):return f'{x:.1%}'
+def summary83(samples):
+ if not samples:return [0,'—','—','—']
+ return [len(samples),percent83(mean((v>=.5)==bool(y) for v,y in samples)),f'{mean((v-y)**2 for v,y in samples):.4f}',f'{-mean(math.log(max(1e-10,v if y else 1-v)) for v,y in samples):.3f}']
+def performance83(c,q):
+ day=today83()
+ period=q.get('perf','7')
+ since={'today':str(day),'7':str(day-datetime.timedelta(days=6)),'30':str(day-datetime.timedelta(days=29)),'season':str(day.year-int(day.month<9))+'-09-01','all':'1900-01-01'}.get(period,'1900-01-01')
+ search=q.get('who','').strip()[:70].casefold()
+ target=q.get('target','All')
+ tables={r[0] for r in c.execute("select name from sqlite_master where type='table'")}
+ head='<small class="now">NBA &nbsp; / &nbsp; Performance Center</small><h1>Forecast results</h1>'
+ head+='<div class="row"><a href="?nbalab='+str(day)+'">NBA Lab ↗</a><form method=post action="/check"><input type=hidden name=token value="'+monitor.token+'"><button name=action value="perfRun">Check now</button><button name=action value="perfToggle">'+('Enable automatic checks' if off83.exists() else 'Pause automatic checks')+'</button></form></div>'
+ last=c.execute('select stamp,message from jobs83 order by stamp desc limit 1').fetchone()
+ head+='<p>'+('Checking now…' if job83.locked() or wake83.is_set() else 'Last check · '+e(last[0][:16])+' UTC · '+e(last[1]) if last else 'Waiting for the first check')+' · Automatic checks '+('paused' if off83.exists() else 'while Atlas runs')+'</p>'
+ if job83.locked() or wake83.is_set():head+='<meta http-equiv="refresh" content="12">'
+ options=[('today','Today'),('7','Last 7 days'),('30','Last 30 days'),('season','This season'),('all','All time')]
+ head+='<form>'+sel('perf',options,period)+sel('target',[(k,k if k!='All' else 'All player stats') for k in ['All']+stats83],target)+'<input name=who placeholder="Team or player" value="'+e(search)+'"><button>Filter</button></form>'
+ models=collections.defaultdict(list);days=collections.defaultdict(list);teams=collections.defaultdict(list)
+ categories=collections.defaultdict(list);players=collections.defaultdict(list);limits=collections.defaultdict(list)
+ lines=[];pending=0;coverage=collections.Counter();buckets=collections.defaultdict(list);sim=[];notes=[]
+ matched=[];missed=[]
+ for d,uid,h,o,start in c.execute("select day,uid,home,away,start from slate83 where day>=? and uid not in (select uid from picks)",(since,)):
+  if not start or parse83(start)<utc83():missed.append(o+' at '+h+' · '+d)
+ for uid,d,start,h,o,v,created,x,y in c.execute('select * from picks where day>=? order by day desc,start desc',(since,)):
+  if parse83(created)>=parse83(start):continue
+  final=c.execute('select body from finals83 where uid=?',(uid,)).fetchone()
+  body=json.loads(final[0]) if final else None
+  if body:x,y=body['score']
+  teamok=not search or search in (h+' '+o).casefold()
+  if x is None:
+   if teamok:pending+=1
+   continue
+  choices=[('Results',v)]
+  for tbl,label in [('shadow2','Team'),('nba_forecast21','Rotation')]:
+   if tbl not in tables:continue
+   row=c.execute('select prob,created from '+tbl+' where uid=? order by created desc limit 1',(uid,)).fetchone()
+   if row and parse83(row[1])<parse83(start):choices.append((label,row[0]))
+  p=choices[-1][1];winner=int(x>y);favorite=max(p,1-p)
+  if teamok:
+   for label,prob in choices:models[label].append((prob,winner))
+   if len(choices)==3:matched.append(([z[1] for z in choices],winner))
+   days[d].append((p,winner));teams[h].append((p,winner));teams[o].append((1-p,1-winner))
+   favorite=max(p,1-p);buckets[min(9,int(10*favorite))].append((favorite,int((p>=.5)==bool(winner))))
+   if not body:coverage['Awaiting box score']+=1
+   trial=c.execute('select raw,p,info,stamp from card83 where uid=? order by stamp desc limit 1',(uid,)).fetchone()
+   if trial and parse83(trial[3])<parse83(start):
+    data=json.loads(trial[2]);sim.append([abs(data['sim']['total']-x-y),abs(data['sim']['margin']-x+y)])
+    if data['count']>=30:
+     models['Raw paired'].append((trial[0],winner));models['Calibration trial'].append((trial[1],winner))
+  snap=props83(c,uid,start)
+  detail=[];used=set()
+  if body and snap:
+   for team,(roster,_),listed in snap[1]:
+    actual=body['teams'].get(team,{})
+    for name,status,mins,n,stats in roster:
+     if not teamok and search not in name.casefold():continue
+     key=norm78(name)
+     if key not in actual:coverage['No recorded minutes or unmatched']+=1;continue
+     used.add((team,key))
+     if n<5:coverage['Thin sample']+=1;continue
+     coverage['Graded']+=1
+     who,obs,realmins,started,pm=actual[key]
+     errors=[]
+     for k,(estimate,rates) in enumerate(stats):
+      label=stats83[k]
+      if target not in ('All',label):continue
+      if k not in (7,8):categories[label].append(abs(estimate-obs[k]))
+      probabilities=[]
+      for rate in rates:
+       limit,pc=rate.split();pr=float(pc[:-1])/100;hit=int(obs[k]>=int(limit[:-1]))
+       limits[label+' '+limit].append((pr,hit));players[name].append((pr,hit));probabilities.append((pr-hit)**2)
+      if k not in (7,8):errors.append(label+' '+str(estimate)+' → '+str(obs[k]))
+      else:errors.append(label+' '+rates[0].split()[1]+' → '+str(obs[k]))
+     if errors:detail.append([e(who),e(team),str(mins)+' → '+e(realmins),'<br>'.join(errors)])
+   if teamok:coverage['No projection']+=sum((t,n) not in used for t,r in body['teams'].items() for n in r)
+  elif teamok and body:coverage['No player snapshot']+=1
+  if teamok or detail:
+   text=f'{e(o)} {y} · {e(h)} {x}'
+   grade='Correct' if (p>=.5)==bool(winner) else 'Miss'
+   rows=table(['Player','Team','Minutes','Projected → actual'],detail) if detail else '<p>No matched player lines yet.</p>'
+   if body and body.get('periods'):
+    per=body['periods']
+    rows='<p>Score after each period · '+e(' · '.join(str(b)+'–'+str(a) for a,b in per))+'</p>'+rows
+   lines.append(f'<details><summary>{d} · {text} · {grade}</summary><p>{choices[-1][0]} forecast · {e(h if p>=.5 else o)} {favorite:.1%}</p>'+rows+'</details>')
+ total=[r for group in days.values() for r in group]
+ labels=['Group','Games','Correct','Brier ↓','Log loss ↓']
+ out=head+'<section>'+''.join('<article><small>'+k+'</small><h2>'+str(val)+'</h2></article>' for k,val in [('Finals',len(total)),('Winner accuracy',summary83(total)[1]),('Pending',pending),('Player lines',coverage['Graded'])])+'</section>'
+ if missed:out+='<details><summary>Missing pregame forecasts · '+str(len(missed))+'</summary>'+e(' · '.join(missed))+'</details>'
+ out+='<p>Most recent eligible pregame estimate per game. Team views count each matchup for both teams. Player filters apply to player results. All dates Eastern.</p>'
+ if total:
+  out+='<h2>Winners</h2>'+table(labels,[[e(d)]+summary83(v) for d,v in days.items()])
+  out+='<details><summary>Model comparison and calibration</summary>'+table(labels,[[e(k)]+summary83(v) for k,v in models.items()])
+  if matched:out+='<h3>Same games only</h3>'+table(labels,[[k]+summary83([(a[j],y) for a,y in matched]) for j,k in enumerate(['Results','Team','Rotation'])])
+  out+=table(['Confidence','Games','Expected','Observed'],[[f'{k*10}–{k*10+10}%',len(v),percent83(mean(p for p,y in v)),percent83(mean(y for p,y in v))] for k,v in sorted(buckets.items())])
+  out+='<p>The calibration trial uses earlier settled dates only, after 30 forecasts in a confidence band. It never replaces the main model automatically.</p></details>'
+  if sim:out+=f'<p>Mean absolute error across {len(sim)} simulations with finals · total {mean(z[0] for z in sim):.1f} points · margin {mean(z[1] for z in sim):.1f} points.</p>'
+  out+='<details><summary>Team breakdown</summary>'+table(labels,[[e(k)]+summary83(v) for k,v in sorted(teams.items())])+'</details>'
+ out+='<h2>Player forecasts</h2><p>'+e(' · '.join(f'{k} {v}' for k,v in coverage.items()) or 'No graded players in this view.')+'</p>'
+ if limits:
+  out+=table(['Stat','Appearances','Mean absolute error'],[[k,len(v),f'{mean(v):.2f}'] for k,v in categories.items()])
+  out+='<details><summary>Threshold calibration</summary>'+table(['Target','Tests','Predicted','Observed','Brier ↓'],[[k,len(v),percent83(mean(p for p,y in v)),percent83(mean(y for p,y in v)),summary83(v)[2]] for k,v in limits.items()])+'</details>'
+  out+='<details><summary>By player</summary>'+table(['Name','Thresholds','Predicted','Observed','Brier ↓'],[[e(k),len(v),percent83(mean(p for p,y in v)),percent83(mean(y for p,y in v)),summary83(v)[2]] for k,v in sorted(players.items())])+'</details>'
+ out+='<p>Each threshold is one test. Multiple targets for one player are correlated. No recorded minutes, unmatched names and fewer than five prior appearances are excluded from player error.</p><h2>Game log</h2>'+''.join(lines[:60])
+ if len(lines)>60:out+='<p>Showing the latest 60 games. Totals include the full selected period.</p>'
+ return out
+
+@functools.lru_cache(maxsize=1)
+def stints83():
+ path=Path('rotation83.txt')
+ checksum='bc6e8fddb4fd15f67ab82c919d8b2254c5b28d0325ca79ae1cd039112673d5f4'
+ raw=path.read_bytes() if path.exists() else b''
+ if hashlib.sha256(raw).hexdigest()!=checksum:
+  raw=update.download('releases/8.1.0/rotation83.txt')
+  if hashlib.sha256(raw).hexdigest()!=checksum:raise ValueError('Unexpected rotation archive')
+  path.write_bytes(raw)
+ return json.loads(zlib.decompress(base64.b64decode(raw)))
+
+def court83(day,h,o,pair,games):
+ from collections import defaultdict,Counter
+ res={}
+ dataset=stints83()
+ for t,line in zip((h,o),pair):
+  profiles=defaultdict(list);units=Counter()
+  teamgames=[row for row in dataset if row[0]<day and row[1]==t][-25:]
+  if not teamgames:continue
+  for d,_,margin,end,players,groups in teamgames:
+   for name,seconds,pm,qpts in players:profiles[norm78(name)].append((seconds,pm,end-seconds,margin-pm,qpts))
+   for idx,seconds in groups:units[tuple(sorted(players[j][0] for j in idx))]+=seconds
+  byname={p[1] for r in games[t][-5:] for p in r[6]}
+  inactive={norm78(n) for n in line.get('inactive',[])}
+  stats=[];project=[]
+  order={z[0]:z[1] for z in rotation(games[t],{n:'Out' for n in line.get('inactive',[])})[0]}
+  for name in sorted(byname):
+   rec=profiles.get(norm78(name))
+   if not rec or len(rec)<5 or norm78(name) in inactive:continue
+   on=sum(r[0] for r in rec);off=sum(r[2] for r in rec)
+   q=[round(mean(r[4][j] for r in rec),1) for j in range(4)]
+   value=round(2880*(sum(r[1] for r in rec)/on-sum(r[3] for r in rec)/off),1) if min(on,off)>=1800 else None
+   if name in order and on:
+    factor=min(1.5,order[name]*60*len(rec)/on)
+    project.append([name,round(order[name],1),round(mean(r[4][0]+r[4][1] for r in rec)*factor,1),*[round(mean(r[4][j] for r in rec)*factor,1) for j in range(4)]])
+   stats.append([name,len(rec),round(on/len(rec)/60,1),value,round(mean(r[4][0]+r[4][1] for r in rec),1),*q])
+  five={norm78(n) for n in line.get('starters',[])}
+  shared=sum(v for k,v in units.items() if {norm78(n) for n in k}==five)
+  res[t]=dict(project=sorted(project,key=lambda x:-x[1]),through=teamgames[-1][0],n=len(teamgames),five=round(shared/60,1) if len(five)==5 else None,units=[[list(k),round(v/60,1)] for k,v in units.most_common(3)],stats=sorted(stats,key=lambda x:-x[2]))
+ return res
+
+def courtview83(info):
+ text=''
+ for team,row in info.get('court',{}).items():
+  text+='<h3>'+e(team)+'</h3><p>'+str(row['n'])+' verified rotation logs through '+e(row['through'])+'. '
+  if row['five'] is not None:text+='Listed starting five together · '+str(row['five'])+' minutes. '
+  text+='</p>'+table(['Player','Games','MIN','On/off','1H','Q1','Q2','Q3','Q4'],[[e(r[0]),r[1],r[2],e(r[3]),*r[4:]] for r in row['stats']])
+  if row.get('project'):text+='<details><summary>Experimental first-half and quarter points</summary><p>Prior scoring by period scaled to recent rotation minutes, capped at a 50% increase. Does not assume a confirmed minutes limit.</p>'+table(['Player','MIN','1H','Q1','Q2','Q3','Q4'],[[e(r[0]),*r[1:]] for r in row['project']])+'</details>'
+  text+='<p>Most-used units</p>'+table(['Five players','Minutes'],[[e(' · '.join(names)),mins] for names,mins in row['units']])
+ if not text:return '<p>Rotation data unavailable for this matchup.</p>'
+ return '<details><summary>Rotation history and scoring by quarter</summary><p>First-half and quarter columns are historical points per appearance. On/off compares the team scoring margin per 48 minutes with the player on and off court, with 30 minutes required in each split. Descriptive only. Source · <a href="https://github.com/llimllib/nba_data">nba_data</a>, 2026–27 snapshot through December 29.</p>'+text+'</details>'
+
+def nba_lab(db,q):
+ day=q.get('nbalab','2026-12-29')
+ try:
+  if not re.fullmatch(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}',day):raise ValueError()
+  date=datetime.date.fromisoformat(day)
+ except ValueError:return '<p>Invalid date</p>'
+ out=labstyle+'<div id="lab" style="margin:0;padding:0"><small class="now">Basketball &nbsp; / &nbsp; NBA Lab</small><h1>'+date.strftime('%A, %b %d')+'</h1>'
+ out+='<div class="spread"><form style="margin:0"><a aria-label="Previous day" href="?nbalab='+str(date-datetime.timedelta(days=1))+'">‹</a><input aria-label="Game date" type=date name=nbalab value="'+day+'" onchange="this.form.submit()"><a aria-label="Next day" href="?nbalab='+str(date+datetime.timedelta(days=1))+'">›</a><a href="?nbalab='+str(datetime.date.today())+'">Today</a></form><a href="?l=103">NBA archive ↗</a><a href="?perf=7">Performance ↗</a></div>'
+ out+='<p>Each game shows the latest pregame win chances saved on this device. Forecasts lock at tipoff.</p>'
+ first=day=='2026-12-29'
+ rows=nba_games(db,day)
+ history='<p>Original test · <a href="?nbalab=2026-12-29">December 29, 2026</a> · V1 frozen at 6:05 p.m. ET. <a href="https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-29_06_00PM.pdf">Injury report</a></p>'
+ try:
+  board,stamp,err=monitor.scoreboard('nba','',day.replace('-',''))
+  events={str(ev['id']):ev for ev in board.get('events',[])}
+ except Exception as exc:events={};err=str(exc)
+ if err:out+='<p>Score feed warning · '+e(err)+'</p>'
+ if first and rows and rows[-1][0]=='2026-12-27':
+  try:
+   prev,_,_=monitor.scoreboard('nba','','20261228')
+   extra=[]
+   for ev in prev['events']:
+    c=ev['competitions'][0]
+    if not c['status']['type']['completed']:continue
+    h,a=nba_pair(ev)
+    pts={t['homeAway']:int(t['score']) for t in c['competitors']}
+    extra.append(('2026-12-28','2026-27',h,a,pts['home'],pts['away']))
+   if len(extra)==4:
+    rows.extend(extra)
+    out+='<p>Four Dec 28 finals added temporarily for this test. Run Sync basketball to update the archive.</p>'
+  except Exception:pass
+ predict=None
+ try:predict,scores,base,hist,n=nba_model(rows)
+ except ValueError as exc:out+='<p>'+e(exc)+'</p>'
+ if not rows or (first and len(rows)!=7087) or (rows and (date-datetime.date.fromisoformat(rows[-1][0])).days>2):
+  out+='<p>Local history may be incomplete. Sync basketball. New forecasts are paused.</p>';predict=None
+ history+='<p>Local model input · '+format(len(rows),',')+' games · through '+e(rows[-1][0] if rows else None)+'</p>'
+ with closing(store83()) as store:
+  store.execute('create table if not exists picks(uid text primary key,day text,start text,home text,away text,prob real,created text,hs integer,vs integer)')
+  with store:
+   for uid,(start,h,a,p) in nba_first.items():store.execute('insert or ignore into picks values(?,?,?,?,?,?,?,null,null)',(uid,'2026-12-29',start,h,a,p,nba_time))
+   for uid,ev in events.items():
+    try:
+     if not uid.isdigit():continue
+     h,a=nba_pair(ev);c=ev['competitions'][0];state=c['status']['type']
+     now=datetime.datetime.now(datetime.timezone.utc)
+     if day==str(today83()) and not first and predict and state['state']=='pre' and not err and min(len(hist[h]),len(hist[a]))>=5 and now<datetime.datetime.fromisoformat(ev['date'].replace('Z','+00:00')):
+      store.execute('insert or ignore into picks values(?,?,?,?,?,?,?,null,null)',(uid,day,ev['date'],h,a,predict(day,h,a),now.isoformat()))
+     if state['completed']:
+      pts={t['homeAway']:int(t['score']) for t in c['competitors']}
+      if pts['home']!=pts['away'] and min(pts.values())>0:
+       store.execute('update picks set hs=?,vs=? where uid=? and home=? and away=? and day=?',(pts['home'],pts['away'],uid,h,a,day))
+    except (KeyError,ValueError,IndexError,TypeError):continue
+  saved=list(store.execute('select uid,start,home,away,prob,hs,vs from picks where day=? order by start,uid',(day,)))
+  alerts=panel=''
+  if predict:
+   try:alerts,panel=v2panel(db,store,day,rows,saved,events,err,scores)
+   except Exception as exc:alerts='<p>New estimates paused · '+e(exc)+'</p>'
+  cards=deck82(store,saved,events)
+ out+=labcontrols+'<div id="v2panel">'+alerts+cards+'</div><details class="audit"><summary>Backtests, model performance and archive coverage</summary>'+panel+history
+ if predict:
+  out+='<h2>V1 historical test</h2><p>Trained on '+str(n)+' games before July 2024. Each later game uses earlier dates only. Fixed logistic weights combine home advantage, Elo ratings, 6- and 25-game point margins and back-to-backs. Includes postseason games. Lower Brier scores are better.</p>'
+  report=[]
+  for label,sub in [('All held out',scores),('Current season',[z for z in scores if z[2]>='2026-10-01'])]:
+   if not sub:continue
+   avg=lambda f:sum(f(p,t) for p,t,_ in sub)/len(sub)
+   report.append([label,len(sub),f'{avg(lambda p,t:(p>=.5)==t):.1%}',f'{avg(lambda p,t:t):.1%}',f'{avg(lambda p,t:(p-t)**2):.3f}',f'{avg(lambda p,t:(base-t)**2):.3f}'])
+  out+=table(['Period','Games','Model','Home wins','Brier','Constant baseline'],report)
+ out+='<h2>Stored NBA data</h2>'+table(['Season','Games','Latest','Player gaps'],[[e(s),n,e(d),g] for s,n,d,g in db.execute("select season,count(*),max(day),sum((select count(*) from player_stats where game=+g.id and side='H')<5 or (select count(*) from player_stats where game=+g.id and side='A')<5) from games g where league=103 group by season order by season desc")])
+ return out+'</details></div>'
+
+class App(BaseHTTPRequestHandler):
+ def reply(self,b,t='text/html; charset=utf-8'):
+  self.send_response(200);self.send_header('Content-Type',t);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+ def do_POST(self):
+  if self.path=='/phone':
+   if self.headers.get('Host')!='127.0.0.1:'+str(self.server.server_port) or self.client_address[0]!='127.0.0.1':return self.send_error(403)
+   params=parse_qs(self.rfile.read(min(1024,int(self.headers.get('Content-Length',0)))).decode())
+   if params.get('token')!=[monitor.token]:return self.send_error(403)
+   if params.get('mode')==['on']:
+    phone_flag.touch();phone_start()
+   else:phone_flag.unlink(missing_ok=True);phone_stop()
+   self.send_response(303);self.send_header('Location','/?phone=1');self.end_headers();return
+  if self.path not in ('/check','/software','/pin') or self.headers.get('Host')!='127.0.0.1:'+str(self.server.server_port):return self.send_error(403)
+  q=parse_qs(self.rfile.read(min(4096,int(self.headers.get('Content-Length',0)))).decode())
+  if q.get('token')!=[monitor.token]:return self.send_error(403)
+  if self.path=='/pin':
+   k=q.get('key',[''])[0];n=q.get('name',[''])[0][:200]
+   if not re.fullmatch('[a-z]{2,10}:[0-9]{1,14}',k) or not n:return self.send_error(400)
+   saved()
+   with closing(sqlite3.connect('watch.sqlite')) as db,db:
+    if q.get('save')==['1']:db.execute('insert or replace into pins values(?,?)',(k,n))
+    else:db.execute('delete from pins where k=?',(k,))
+   return self.reply(b'ok')
+  v=q.get('action',[''])[0]
+  if re.fullmatch('(ref|fill|restore)-(all|[0-9]{1,2})',v):
+   kind,pick=v.split('-')
+   if pick!='all' and int(pick) not in monitor.benchmarks:return self.send_error(400)
+   threading.Thread(target=monitor.referee,args=(pick,kind!='ref',kind=='restore'),daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?quality='+pick);self.end_headers();return
+  if v in ('mend','automend','stopmend'):
+   if v=='stopmend':monitor.Path('repairs.enabled').unlink(missing_ok=True)
+   else:
+    if v=='automend':monitor.Path('repairs.enabled').touch()
+    threading.Thread(target=monitor.repairs,args=(v=='automend',),daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?gaps=all');self.end_headers();return
+  if v=='background':
+   monitor.Path('background.enabled').touch()
+   self.send_response(303);self.send_header('Location','/?updates=1');self.end_headers();return
+  if v=='foreground':
+   monitor.Path('background.enabled').unlink(missing_ok=True)
+   self.send_response(303);self.send_header('Location','/?updates=1');self.end_headers();return
+  if v in ('perfRun','perfToggle'):
+   if v=='perfToggle':
+    if off83.exists():off83.unlink();wake83.set()
+    else:off83.touch()
+   else:wake83.set()
+   self.send_response(303);self.send_header('Location','/?perf=7');self.end_headers();return
+  if v=='quit':
+   if monitor.lock.locked() or update.guard.locked():return self.reply(b'Busy. Finish the sync or update before quitting.')
+   self.reply(b'Match Atlas stopped. Reopen using Match Atlas.command.')
+   threading.Thread(target=server.shutdown).start();return
+  if v in ('isync','iauto','ioff'):
+   if v=='ioff':monitor.Path('ice.enabled').unlink(missing_ok=True)
+   else:
+    if v=='iauto':monitor.Path('ice.enabled').touch()
+    threading.Thread(target=monitor.ice,daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?l=107');self.end_headers();return
+  if v in ('fsync','fauto','foff'):
+   if v=='foff':monitor.Path('football.enabled').unlink(missing_ok=True)
+   else:
+    if v=='fauto':monitor.Path('football.enabled').touch()
+    threading.Thread(target=monitor.football,daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?l=100');self.end_headers();return
+  if v in ('d1','dauto','doff'):
+   if v=='doff':monitor.Path('d1.enabled').unlink(missing_ok=True)
+   else:
+    if v=='dauto':monitor.Path('d1.enabled').touch()
+    threading.Thread(target=monitor.d1sync,args=(v=='d1',),daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?l=105');self.end_headers();return
+  if v in ('hoops','bauto','boff'):
+   if v=='boff':monitor.Path('basket.enabled').unlink(missing_ok=True)
+   else:
+    if v=='bauto':monitor.Path('basket.enabled').touch()
+    threading.Thread(target=monitor.basketball,daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?l=103');self.end_headers();return
+  if self.path=='/software':
+   if v not in ('manual','instant','check','auto','off','local','backup','rollback'):return self.send_error(400)
+   threading.Thread(target=update.task,args=(v,),daemon=True).start()
+   self.send_response(303);self.send_header('Location','/?updates=1');self.end_headers();return
+  if v=='off':monitor.Path('daily.enabled').unlink(missing_ok=True)
+  else:
+   if v=='daily':monitor.Path('daily.enabled').touch()
+   threading.Thread(target=monitor.run,args=({int(v)} if v.isdigit() else set(range(76)),),daemon=True).start()
+  self.send_response(303);self.send_header('Location','/?audit=1');self.end_headers()
+ def do_GET(self):
+  u=urlsplit(self.path)
+  if u.path=='/slate':
+   args=parse_qs(u.query)
+   return self.reply(json.dumps(slate(args.get('k',[''])[0],args.get('date',[''])[0])).encode(),'application/json')
+  if u.path=='/soccer':return self.reply(open('Soccer.html','rb').read())
+  if u.path=='/favicon.ico':
+   self.send_response(204);self.end_headers();return
+  if u.path!='/':
+   alias=u.path.lower().rstrip('/')
+   mobile=isinstance(self,MobileApp)
+   if alias in ('/phone','/tailscale','/index.html','/atlas') or (mobile and ('text/html' in self.headers.get('Accept','') or self.headers.get('Sec-Fetch-Mode')=='navigate')):
+    dest='/?phone=1' if not mobile and alias in ('/phone','/tailscale') else '/'
+    self.send_response(302);self.send_header('Location',dest);self.end_headers();return
+   return self.send_error(404)
+  db=sqlite3.connect('file:atlas.sqlite?mode=ro',uri=True)
+  try:self.render(db,{k:v[0] for k,v in parse_qs(u.query).items()})
+  finally:db.close()
+ def render(self,db,q):
+  def rows(sql,*args):return db.execute(sql,args).fetchall()
+  lid=q.get('l','1');lg=rows('select sport,name from leagues where id=?',lid)
+  if not lg:return self.send_error(400)
+  sport,name=lg[0]
+  def link(label,**opts):return '<a href="?'+e(urlencode(dict(q,**opts)))+'">'+e(label)+'</a>'
+  page=shell(q,sport)+pin_script()
+  if q.get('perf'):
+   with closing(store83()) as c:return self.reply((page+performance83(c,q)).encode())
+  if q.get('phone'):return self.reply((page+phone_page(isinstance(self,MobileApp))).encode())
+  if not q:
+   with closing(store83()) as per:
+    last=per.execute('select message from jobs83 order by stamp desc limit 1').fetchone()
+    if last and last[0]!='Checked':page+='<p><a href="/?perf=7">NBA coverage</a> '+e(last[0])+'</p>'
+  if not q or ('live' in q and not q.get('event')):return self.reply((page+dashboard(q)).encode())
+  if 'find' in q:return self.reply((page+find(db,q['find'])).encode())
+  if 'watch' in q:return self.reply((page+watch()).encode())
+  def action(v,label):
+   return '<form method="post" action="/check" style="display:inline"><input type=hidden name=token value="'+monitor.token+'"><button name=action value="'+str(v)+'">'+label+'</button></form>'
+  if bg and q.get('updates'):page+=action('quit','Quit Match Atlas')
+  if q.get('live'):return self.reply((page+'<a href="?live=all">← Scoreboard</a>'+livepage(q)).encode())
+  if q.get('nbalab'):return self.reply((page+nba_lab(db,q)).encode())
+  if q.get('quality'):return self.reply((page+audit_report(db,q,action)).encode())
+  if q.get('gaps'):return self.reply((page+gapview(db,q,action)).encode())
+  if q.get('updates'):
+   on=monitor.Path('background.enabled').exists()
+   page+='<h2>Run without Terminal</h2><p>'+('Currently detached' if bg else 'Currently attached to Terminal')+' · Changes take effect on next restart. No login item. Bookmark the local address while running. Use Quit Match Atlas before restarting.</p>'+action('foreground' if on else 'background','Disable background mode' if on else 'Enable background mode')
+   return self.reply((page+update.page()).encode())
+  if not q.get('audit'):page+='<details'+(' open' if monitor.ice_busy or monitor.football_busy or monitor.dguard.locked() or monitor.bstatus.startswith('Importing') else '')+'><summary>Sync and coverage · '+e(sport)+'</summary>'
+  if sport in ('Hockey','Baseball') or q.get('audit'):
+   auto=monitor.Path('ice.enabled').exists()
+   page+='<h2>NHL and MLB</h2>'+action('isync','Sync or resume NHL and MLB')+action('ioff' if auto else 'iauto','Disable automatic sync' if auto else 'Enable automatic sync')+link('Refresh status')+'<p>'+e(monitor.ice_state)+'</p><p>Completed games only. NHL seasons use the starting year. Sync checks fastRhockey archives for 2021–22 through early 2023–24. Bulk reports cover participating players and may omit unused goalies or shifts. Each batch also checks up to 100 individual NHL reports. Automatic sync continues in batches while open, retries interruptions after 10 minutes and checks schedules daily. MLB uses 2021–26 archives. B_ means batting, P_ pitching, IPOUTS counts outs. G1 and G2 mark doubleheaders.</p>'
+   page+='<p>The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".</p><p>NHL data from NHL game reports and schedules.</p>'
+   if monitor.ice_busy and not q.get('g'):page+='<meta http-equiv="refresh" content="15">'
+   checks={(k,y):(dt,issue) for k,y,dt,issue in rows('select * from ice_health')}
+   report=[]
+   for i,n in [(107,'NHL'),(108,'MLB')]:
+    for y in range(2026,2020,-1):
+     cnt,latest,pl=rows('select count(*),max(day),sum(exists(select 1 from player_stats where game=g.id)) from games g where league=? and season=?',i,str(y))[0]
+     dt,issue=checks.get((n,y),('Pending',''))
+     report.append(['<a href="/?l='+str(i)+'&amp;y='+str(y)+'">'+n+' '+str(y)+'</a>',cnt,e(latest),cnt-(pl or 0),e(dt),e(issue or '—')])
+   total=rows('select count(*) from games where league=107')[0][0]
+   if total:
+    left=rows('select count(*) from ('+monitor.NHL_PENDING+')')[0][0]
+    page+=f'<progress style="width:100%" max="{total}" value="{total-left}"></progress><p>NHL reports · {total-left:,} / {total:,} ({100*(total-left)/total:.1f}%) · {left:,} pending</p>'
+   page+='<details><summary>NHL and MLB coverage</summary>'+table(['Season','Games','Latest','Missing players','Checked','Warnings'],report)+'</details>'
+  if sport=='Football' or q.get('audit'):
+   auto=monitor.Path('football.enabled').exists()
+   page+='<h2>Football · 2021–26</h2>'+action('fsync','Sync football')+action('foff' if auto else 'fauto','Disable daily football sync' if auto else 'Enable daily football sync')+link('Refresh status')+'<p>'+e(monitor.football_state)+'</p><p>First sync downloads roughly 460 MB. Allow 3 GB free for data and backups. Daily sync checks 2026 while running. FBS vs FCS appears under FBS. FCS 2026 is partial. College lines are recorded play counts, not official box scores. Blank means unavailable or no recorded event.</p>'
+   if monitor.football_busy and not q.get('g'):page+='<meta http-equiv="refresh" content="15">'
+   checks={(k,y):(dt,issue) for k,y,dt,issue in rows('select * from football_health')}
+   report=[]
+   for i,n in [(100,'NFL'),(101,'FBS'),(102,'FCS')]:
+    for y in range(2026,2020,-1):
+     cnt,latest,pl,ev=rows('select count(*),max(day),sum(exists(select 1 from player_stats where game=g.id)),sum(exists(select 1 from plays where game=g.id)) from games g where league=? and season=?',i,str(y))[0]
+     dt,issue=checks.get(('nfl' if i==100 else 'college',y),('Pending',''))
+     if i==101:issue=issue.replace('2026 FCS partial','')
+     report.append(['<a href="/?l='+str(i)+'&amp;y='+str(y)+'">'+n+' '+str(y)+'</a>',cnt,e(latest),pl or 0,ev or 0,e(dt),e(issue or ('Review gaps' if cnt and (pl!=cnt or ev!=cnt) else '—'))])
+   page+='<details '+('open' if q.get('audit') else '')+'><summary>Football coverage and source warnings</summary>'+table(['League','Games','Latest','With players','With plays','Last attempt','Review'],report)+'</details>'
+  if sport=='Basketball' or q.get('audit'):
+   enabled=monitor.Path('d1.enabled').exists()
+   page+='<h2>Division I basketball</h2><a href="?l=105">D1 Men</a><a href="?l=106">D1 Women</a>'+action('d1','Sync D1')+action('doff' if enabled else 'dauto','Disable daily D1 sync' if enabled else 'Enable daily D1 sync')+link('Refresh status')+'<p>'+e(monitor.dstatus)+'</p>'
+   if monitor.dguard.locked() and not q.get('g'):page+='<meta http-equiv="refresh" content="15">'
+   report=[]
+   for i,title in [(105,'Men'),(106,'Women')]:
+    for yr in range(2027,2021,-1):
+     season=str(yr-1)+'-'+str(yr)[2:]
+     num,latest,partial=rows("select count(*),max(day),sum((select count(distinct side) from player_stats where game=g.id)<2) from games g where league=? and season=?",i,season)[0]
+     ch=rows('select checked,issue from hoops where league=? and year=?',i,yr)
+     pct=100*(num-partial)/num if num else 0
+     color='#076446' if pct>=99.5 else '#926100' if pct>=95 else '#ab2323'
+     report.append(['<a href="?l='+str(i)+'&amp;y='+season+'">'+title+' '+season+'</a>',num,e(latest),partial or 0,(f'<b style="color:{color}">{pct:.2f}%</b>' if num else '—'),e(ch[0][0]) if ch else 'Pending',e(ch[0][1] or 'Imported') if ch else 'Not synced'])
+   page+='<details><summary>D1 coverage and missing player stats</summary>'+table(['Season','Games','Latest','Incomplete games','Coverage','Checked','Review'],report)+'</details><p>SportsDataverse · ESPN. Both teams must appear in that season’s standings. About 1.2 GB for the initial download. Player totals flags count team lines withheld when fewer than five players qualify or points disagree. Enable automatic repairs in Data gaps for individual retries. Review shows the last archive check. Completed games only.</p>'
+  if lid in ('103','104') or q.get('audit'):
+   auto=monitor.Path('basket.enabled').exists()
+   page+='<h2>NBA & WNBA</h2>'+action('hoops','Sync basketball')+action('boff' if auto else 'bauto','Disable daily basketball sync' if auto else 'Enable daily basketball sync')+'<a href="?l='+lid+'">Refresh status</a><p>'+e(monitor.bstatus)+'</p>'
+   if monitor.bstatus.startswith('Importing') and not q.get('g'):page+='<meta http-equiv="refresh" content="12">'
+   report=[]
+   for i,(code,last) in monitor.basket.items():
+    for yr in range(last,last-6,-1):
+     season=str(yr) if i==104 else str(yr-1)+'-'+str(yr)[2:]
+     num,latest=rows('select count(*),max(day) from games where league=? and season=?',i,season)[0]
+     ch=rows('select checked,issue from hoops where league=? and year=?',i,yr)
+     report.append(['<a href="?l='+str(i)+'&amp;y='+season+'">'+code.upper()+' '+season+'</a>',num,e(latest),e(ch[0][0]) if ch else 'Pending',e(ch[0][1] or 'Imported') if ch else 'Not synced'])
+   page+='<details '+('open' if q.get('audit') else '')+'><summary>Basketball coverage · 12 seasons</summary>'+table(['Season','Games','Latest','Checked','Status'],report)+'</details><p>SportsDataverse · ESPN seasonal box scores. First sync downloads both leagues. Daily sync updates the latest season of each while open. Failed player totals are withheld. No live play-by-play.</p>'
+  if q.get('audit'):
+   totals=rows('''select l.sport,l.name,count(g.id),max(g.day),sum(exists(select 1 from player_stats where game=g.id)),sum((select count(*) from team_stats where game=g.id and stats!='{}')=2),sum(coalesce(length(g.home)+length(g.away)+length(g.source)+32,0)) from leagues l left join games g on g.league=l.id group by l.id order by l.sport,l.name''')
+   storage=dict(rows('''select sport,sum(bytes) from (select league,sum(length(cast(stats as blob))+length(name)) bytes from player_stats p join games g on p.game=g.id group by league union all select league,sum(length(stats)) from team_stats p join games g on p.game=g.id group by league union all select league,sum(length(data)) from plays p join games g on p.game=g.id group by league) a join leagues l on l.id=a.league group by sport'''))
+   page+='<h2>Database health</h2><p>SQLite · %.1f MiB · estimated statistics and play storage by sport</p>'%(os.path.getsize('atlas.sqlite')/1048576)+table(['Sport','Stats & plays (MiB)'],[[e(t),round(storage.get(t,0)/1048576,2)]for t in sorted(set(r[0] for r in totals))])
+   page+='<details><summary>All leagues · share of stored games with records</summary><p>Presence of data does not guarantee complete schedules or full rosters.</p>'+table(['Sport','League','Games','Latest','Both team records','Any players'],[[e(t),e(n),cnt,e(dt),str(round(100*ts/cnt,1))+'%' if cnt else '—',str(round(100*ps/cnt,1))+'%' if cnt else '—']for t,n,cnt,dt,ps,ts,_ in totals])+'</details>'
+   enabled=monitor.Path('daily.enabled').exists()
+   page+='<h2>Coverage by season</h2>'+action('all','Check and repair 58 feeds')+action('off' if enabled else 'daily','Disable daily checks' if enabled else 'Enable daily checks')+'<a href="/?audit=1">Reload status</a><p>Daily checks run while the app is open. Repairs fill missing data from matching fixtures. Conflicting scores and dates require review. Counts flag possible gaps, including matches with fewer than 11 player records on either side. An archived competition has no automatic source check.</p>'
+   if monitor.lock.locked():page+='<meta http-equiv="refresh" content="8">'
+   checks={i:(dt,latest,fixed,issue) for i,dt,latest,fixed,issue in rows('select * from checks')}
+   summary=rows('''with team as (select game,count(*) n from team_stats where stats!='{}' group by game),
+   players as (select game,sum(side='H') h,sum(side='A') a from player_stats group by game)
+   select league,season,count(*),max(day),sum(day is null),sum(coalesce(team.n,0)<2),sum(coalesce(players.h,0)<11 or coalesce(players.a,0)<11) from games left join team on team.game=games.id left join players on players.game=games.id where league<76 group by league,season order by season desc''')
+   items=[];warnings=0
+   for i,n in rows('select id,name from leagues where id<76 order by name'):
+    seasons=[r for r in summary if r[0]==i][:6]
+    if n in monitor.sources and i not in (5,6,9,13,16,21,25,37,38,39,45):
+     years=[str(k) if monitor.sources[n][1]=='2026' else str(k)+'-'+str(k+1)[-2:] for k in range(2021,2027)]
+     missing=[y for y in years if y not in {r[1] for r in seasons}]
+     if missing:
+      warnings+=1
+      items.append([e(n),'Missing years',0,'—',e(', '.join(missing)),'Historical import needed'])
+    for j,(_,y,count,end,undated,t,p) in enumerate(seasons):
+     dt,latest,fixed,issue=checks.get(i,('Never',None,0,''))
+     notes=[]
+     if t:notes.append(str(t)+' team gaps')
+     if p:notes.append(str(p)+' roster gaps')
+     if undated:notes.append(str(undated)+' undated')
+     mapped=n in monitor.sources and monitor.sources[n][1]==y
+     if mapped and issue:notes.append(issue)
+     warnings+=bool(notes)
+     items.append(['<a href="/?l='+str(i)+'&amp;y='+e(y)+'">'+e(n)+'</a>',e(y),count,e(end),e(' · '.join(notes) or 'Basic checks passed'),e(dt+' · '+str(fixed)+' fixes')+action(i,'Retry') if mapped else 'Archive'])
+   page+='<h3>'+str(warnings)+' season rows with possible gaps</h3><p>Latest six available seasons per competition. Missing-year checks cover selected annual leagues only. A basic pass checks dates and record counts only. Unplayed or postponed games cannot be identified from results alone.</p>'+table(['Competition','Season','Games','Last score','Review','Local check'],items)
+   return self.reply(page.encode())
+  page+='</details>'
+  leagues=rows('select l.id,l.name,count(g.id) from leagues l left join games g on g.league=l.id where sport=? group by l.id order by l.name',sport)
+  page+='<form>'+sel('l',[(i,n+' · '+(str(c) if c else 'Pending')) for i,n,c in leagues],lid)+'</form>'
+  seasons=[x[0] for x in rows('select distinct season from games where league=? order by season desc',lid)]
+  if not seasons:return self.reply((page+'<h2>'+e(name)+'</h2><p>No games imported yet.</p>').encode())
+  y=q.get('y','recent');team=q.get('team','');player=q.get('player','')
+  page+='<form><input type=hidden name=l value="'+e(lid)+'">'+sel('y',[('recent','Latest 6 available seasons'),('all','All archived seasons')]+[(x,x) for x in seasons],y)+'<input name=team placeholder="Team or abbreviation" value="'+e(team)+'">'
+  if sport in ('Soccer','Basketball','Football','Hockey','Baseball'):page+='<input name=player placeholder="Player name" value="'+e(player)+'">'
+  page+='<button>Search</button> <a href="?l='+e(lid)+'">Reset</a></form>'
+  where=' from games g where league=?';args=[lid]
+  if y!='all':
+   ys=seasons[:6] if y=='recent' else [y];where+=' and season in ('+','.join('?'*len(ys))+')';args+=ys
+  if team:where+=' and (home like ? or away like ?)';args+=['%'+team+'%']*2
+  if player:where+=' and exists(select 1 from player_stats p where p.game=g.id and p.name like ?)';args+=['%'+player+'%']
+  sql='select id,day,season,home,h,a,away,source'+where+' order by day desc,id desc'
+  if q.get('csv'):
+   buf=io.StringIO();w=csv.writer(buf);w.writerow('id date season home home_score away_score away source'.split());w.writerows(rows(sql,*args));return self.reply(buf.getvalue().encode('utf-8-sig'),'text/csv')
+  count,start,end=rows('select count(*),min(day),max(day)'+where,*args)[0]
+  if sport=='Soccer':
+   gaps=rows('select count(*) from (select id'+where+''') a where (select count(*) from team_stats where game=a.id and stats!='{}')<2 or (select count(*) from player_stats where game=a.id and side='H')<11 or (select count(*) from player_stats where game=a.id and side='A')<11''',*args)[0][0]
+   if gaps:page+='<p style="color:#944515">Review · '+str(gaps)+' games in this selection have partial or missing team or player records.</p>'
+   if name in monitor.sources:page+=action(lid,'Check current feed · '+monitor.sources[name][1])
+  page+='<h2>'+star('league:'+lid,name,saved())+e(name)+' · '+format(count,',')+' games</h2><p>'+e(start)+' — '+e(end)+' · Coverage may have gaps. '+link('Export CSV',csv=1)+'</p>'
+  game=q.get('g');match=rows('select day,home,h,a,away from games where league=? and id=?',lid,game)
+  if match:
+   day,h,x,y,a=match[0];page+=link('Back to results',g='')+'<h2>'+e(h)+' '+str(x)+' – '+str(y)+' '+e(a)+'</h2>'+e(day)
+   stats={s:json.loads(v) for s,v in rows('select side,stats from team_stats where game=?',game)}
+   added=rows('select side,fields from reference_stats where game=?',game)
+   if added:page+='<p>Football-Data.co.uk · '+e(' / '.join(s+' · '+', '.join(json.loads(fields)) for s,fields in added))+'</p>'
+   if not stats:page+='<p>Score only. No detailed stats available.</p>'
+   else:page+=table([h,'Metric',a],[[e(stats.get('H',{}).get(k)),e(k),e(stats.get('A',{}).get(k))] for k in dict.fromkeys(k for z in stats.values() for k in z)])
+   if sport=='Football':
+    events=rows('select data from plays where game=?',game)
+    if events:page+='<details><summary>Recorded plays</summary>'+table(['Q','Clock','Offense','Down','To go','Yards to goal','Event'],[[e(x) for x in line] for line in json.loads(monitor.gzip.decompress(events[0][0]))])+'</details>'
+    page+='<p>NFL · nflverse. Depth values with dates reflect that snapshot, not game-day roles. College · cfbfastR and SportsDataverse. RZ counts recorded events inside the 20. College statistics are approximate. Missing categories are not zeros.</p>'
+   for side,t in [('H',h),('A',a)]:
+    ps=rows('select name,stats from player_stats where game=? and side=?',game,side)
+    keys='Position Starter Minutes Goals Assists Shots SOT Yellow Red Saves'.split()
+    if sport in ('Basketball','Football','Hockey','Baseball'):keys=[]
+    keys=list(dict.fromkeys(keys+[k for _,z in ps for k in json.loads(z)]))
+    if sport=='Basketball' and not ps:page+='<p>'+e(t)+' · Player box score missing or failed validation.</p>'
+    if ps:page+='<h3>'+e(t)+'</h3>'+table(['Player']+keys,[[link(n,player=n,g='',team='',p=0)]+[e(json.loads(z).get(k)) for k in keys] for n,z in ps])
+  else:
+   off=max(0,min(count,int(q.get('p','0')[:7]) if q.get('p','0')[:7].isdecimal() else 0))
+   if player and sport in ('Basketball','Football','Hockey','Baseball'):
+    log=rows('select g.day,g.home,g.away,z.side,z.name,z.stats from games g join player_stats z on z.game=g.id '+where.split(' games g ')[1]+' and z.name like ? order by g.day desc limit 20',*args,'%'+player+'%')
+    metrics=['Min','PTS','REB','AST','3PM','STL','BLK','TO']
+    if sport=='Hockey':metrics='toi goals assists points sog hits blockedShots saves goalsAgainst'.split()
+    if sport=='Baseball':metrics='B_AB B_R B_H B_HR B_RBI B_SB P_IPOUTS P_ER P_K'.split()
+    if sport=='Football':metrics='Cmp Att PassY PassTD Carries RushY Targets Rec RecY Solo Sacks'.split()
+    page+='<h3>Latest 20 matching player lines</h3>'+table(['Date','Player','Team','Opponent']+metrics,[[e(d),e(n),e(h if side=='H' else a),e(a if side=='H' else h)]+[e(json.loads(z).get(k)) for k in metrics] for d,h,a,side,n,z in log])
+   page+=table(['Date','Season','Home','Score','Away','Source'],[[e(d),e(y),e(h),link(str(x)+' – '+str(v),g=i),e(a),e(s)] for i,d,y,h,x,v,a,s in rows(sql+' limit 30 offset ?',*args,off)])
+   if off:page+=link('Previous',p=max(0,off-30))
+   if off+30<count:page+=link('Next',p=off+30)
+  self.reply((page+'<p>V7 stores repairs in SQLite. V4 tools remain separate. Sources and credits in README.txt.</p>').encode())
+import shutil,atexit
+phone_lock=threading.RLock()
+phone_flag=monitor.Path('phone.enabled')
+phone={'process':None,'gateway':None,'url':'','message':'Off','lines':[]}
+def phone_stop():
+ with phone_lock:
+  proc=phone['process'];gw=phone['gateway']
+  phone.update(process=None,gateway=None,url='',message='Off',lines=[])
+  if gw:gw.shutdown();gw.server_close()
+  if proc and proc.poll() is None:
+   proc.terminate()
+   try:proc.wait(3)
+   except subprocess.TimeoutExpired:proc.kill()
+atexit.register(phone_stop)
+class MobileApp(App):
+ def permitted(self):
+  identities=self.headers.get_all('Tailscale-User-Login',[])
+  if identities!=[self.server.owner] or self.server is not phone['gateway']:return False
+  if self.headers.get('Host') not in (self.server.public,'127.0.0.1:'+str(self.server.server_port)):return False
+  if self.command=='POST' and self.headers.get('Origin')!='https://'+self.server.public:return False
+  return True
+ def end_headers(self):
+  self.send_header('Cache-Control','no-store')
+  self.send_header('Referrer-Policy','no-referrer')
+  self.send_header('X-Frame-Options','DENY')
+  super().end_headers()
+ def do_GET(self):
+  if not self.permitted():return self.send_error(403)
+  super().do_GET()
+ def do_POST(self):
+  if not self.permitted() or self.path=='/phone':return self.send_error(403)
+  self.headers.replace_header('Host','127.0.0.1:'+str(self.server.server_port))
+  super().do_POST()
+def phone_start():
+ with phone_lock:
+  phone_stop()
+  try:
+   cli=next((x for x in ['/Applications/Tailscale.app/Contents/MacOS/Tailscale','/opt/homebrew/bin/tailscale','/usr/local/bin/tailscale',shutil.which('tailscale')] if x and os.access(x,os.X_OK)),None)
+   if not cli:raise ValueError('Install Tailscale on this Mac, connect it and try again.')
+   env=dict(os.environ,TAILSCALE_BE_CLI='1')
+   def query(*args):
+    r=subprocess.run([cli,*args],env=env,capture_output=True,timeout=8,text=True)
+    if r.returncode:raise ValueError(r.stderr[:350] or 'Connect Tailscale on this Mac.')
+    return json.loads(r.stdout or '{}') or {}
+   info=query('status','--json')
+   if info.get('BackendState')!='Running':raise ValueError('Connect Tailscale on this Mac first.')
+   device=info['Self'];owner=info['User'][str(device['UserID'])]['LoginName']
+   dns=device['DNSName'].rstrip('.')
+   if not owner or not re.fullmatch('[a-zA-Z0-9.-]+[.]ts[.]net',dns):raise ValueError('Check the Mac account and enable MagicDNS.')
+   config=query('serve','status','--json')
+   port=next((p for p in (8443,8444,9443) if str(p) not in json.dumps(config)),None)
+   if not port:raise ValueError('The private web ports are already in use.')
+   gw=ThreadingHTTPServer(('127.0.0.1',0),MobileApp);gw.owner=owner;gw.public=dns+':'+str(port)
+   phone.update(gateway=gw,url='https://'+gw.public+'/',message='Starting private access…')
+   threading.Thread(target=gw.serve_forever,daemon=True).start()
+   proc=subprocess.Popen([cli,'serve','--https='+str(port),'http://127.0.0.1:'+str(gw.server_port)],env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+   phone['process']=proc
+   def follow():
+    for line in proc.stdout:
+     if proc is not phone['process']:return
+     phone['lines']=(phone['lines']+[line.strip()[:600]])[-12:]
+     if gw.public in line or 'Available within' in line or 'Press Ctrl+C' in line:phone['message']='Private access · '+owner
+    if proc is phone['process']:phone['message']='Stopped. Review the Tailscale message below and retry.';phone['url']=''
+   threading.Thread(target=follow,daemon=True).start()
+  except Exception as exc:
+   phone_stop();phone['message']='Setup incomplete · '+str(exc)
+def phone_page(mobile):
+ out='<h1>Phone access</h1>'
+ if mobile:return out+'<p>Connected privately to Match Atlas. Manage sharing on your Mac.</p><a href="/">Open Atlas</a>'
+ out+='<article><h3>'+e(phone['message'])+'</h3><p>Install <a href="https://tailscale.com/download" target="_blank" rel="noreferrer">Tailscale</a> on your Mac and phone. Connect both with the same personal login. Keep Atlas running and the Mac awake. Only devices using this login can open Atlas.</p>'
+ if phone['url'] and phone['message'].startswith('Private access'):
+  out+='<p>Send this full address to your phone. Open it in Safari or Chrome while Tailscale is connected. Keep the port number and final slash.</p><input aria-label="Private Atlas address" readonly id="mobileURL" style="width:100%" value="'+e(phone['url'])+'"><button id="copyMobile">Copy phone link</button><span id="copyStatus" role="status"></span>'
+  out+="""<script>document.querySelector('#copyMobile').onclick=async function(){
+   const field=document.querySelector('#mobileURL');field.select();
+   try{await navigator.clipboard.writeText(field.value);document.querySelector('#copyStatus').textContent=' Link copied'}
+   catch(err){document.querySelector('#copyStatus').textContent=' Press Command+C to copy'}
+  }</script>"""
+  out+='<p>If an old bookmark gives an error, replace it with this address. <a href="'+e(phone['url'])+'" target="_blank" rel="noreferrer">Test private link</a></p>' 
+ out+='<form method="post" action="/phone"><input type="hidden" name="token" value="'+monitor.token+'"><button name="mode" value="on">'+('Retry' if phone_flag.exists() else 'Enable phone access')+'</button><button name="mode" value="off">Disable</button></form><a href="/?phone=1">Refresh status</a>'
+ if phone['lines']:
+  txt='\n'.join(phone['lines'])
+  out+='<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+e(txt)+'</pre>'
+  match=re.search(r'https://login[.]tailscale[.]com/[a-zA-Z0-9_?=./&%-]+',txt)
+  if match:out+='<a href="'+e(match[0])+'" target="_blank" rel="noreferrer">Review Tailscale setup</a>'
+ if phone['message'].startswith('Starting'):out+='<meta http-equiv="refresh" content="5">'
+ return out+'<p>Approve HTTPS in Tailscale if prompted, then retry. Access starts again with Atlas until disabled. No router changes are needed.</p></article>'
+
+supervisor="""
+import os,sys,subprocess,time,shutil
+from pathlib import Path
+ready=Path('restart.ready')
+ready.unlink(missing_ok=True)
+if Path('previous').exists():shutil.rmtree('previous')
+Path('app').rename('previous')
+try:
+ Path('pending').rename('app')
+ p=subprocess.Popen([sys.executable,'app/atlas.py'])
+ for _ in range(600):
+  if ready.exists():
+   ready.unlink(missing_ok=True)
+   sys.exit(p.wait())
+  if p.poll() is not None:break
+  time.sleep(.1)
+ if p.poll() is None:
+  p.kill();p.wait()
+except Exception as e:print(e,flush=True)
+if Path('app').exists():Path('app').rename('failed-'+str(time.time_ns()))
+Path('previous').rename('app')
+Path('auto.enabled').unlink(missing_ok=True)
+with open('history.txt','a') as f:print('Startup failed. Previous software restored. Daily checks paused.',file=f)
+os.execv(sys.executable,[sys.executable,'app/atlas.py'])
+"""
+def restart():
+ time.sleep(1)
+ phone_stop()
+ server.shutdown()
+ server.server_close()
+ os.environ['ATLAS_RESTART_PORT']=str(server.server_port)
+ os.execv(sys.executable,[sys.executable,'-c',supervisor])
+if __name__=='__main__':
+ port=int(os.environ.pop('ATLAS_RESTART_PORT','0'))
+ if not port and not bg and monitor.Path('background.enabled').exists():
+  with open('background.log','a') as dest:
+   subprocess.Popen([sys.executable,'-c','import time,sys,os;time.sleep(2);os.execv(sys.executable,[sys.executable,"launch.py"])'],env=dict(os.environ,ATLAS_BACKGROUND='1'),start_new_session=True,stdin=subprocess.DEVNULL,stdout=dest,stderr=dest)
+  print('Opening Match Atlas in background. Use Quit Match Atlas in your browser to stop.');sys.exit(0)
+ server=ThreadingHTTPServer(('127.0.0.1',port),App)
+ update.restart=restart
+ threading.Thread(target=loop83,daemon=True).start()
+ if phone_flag.exists():threading.Thread(target=phone_start,daemon=True).start()
+ threading.Thread(target=monitor.repair_daily,daemon=True).start()
+ threading.Thread(target=monitor.d1daily,daemon=True).start()
+ threading.Thread(target=monitor.idaily,daemon=True).start()
+ threading.Thread(target=monitor.fdaily,daemon=True).start()
+ threading.Thread(target=update.daily,daemon=True).start()
+ threading.Thread(target=monitor.bdaily,daemon=True).start()
+ threading.Thread(target=monitor.schedule,daemon=True).start()
+ url='http://127.0.0.1:'+str(server.server_port)
+ monitor.Path('local-address.txt').write_text(url);print(url,flush=True); 
+ if port:monitor.Path('restart.ready').touch()
+ else:webbrowser.open(url)
+ server.serve_forever()
+ if update.guard.locked():threading.Event().wait()
