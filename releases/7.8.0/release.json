@@ -1,0 +1,20 @@
+{
+  "version": "7.8.0",
+  "from": "7.7.2",
+  "compatible": [
+    "7.6.1",
+    "7.6.2",
+    "7.6.3",
+    "7.6.4",
+    "7.6.5",
+    "7.6.6",
+    "7.7.0",
+    "7.7.1"
+  ],
+  "files": {
+    "monitor.py": "f90b9a75f0779746aa21781c24366ba464a70b20b4fcce1be533b247a5b87948",
+    "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
+    "atlas.py": "db42817aa951c74a6f77657be4e7bf8810c714a86f8e9d380e17f78beb921323"
+  },
+  "notes": "NBA Lab player backtests and updated estimates. Open Phone access on your Mac for private mobile access using Tailscale."
+}
