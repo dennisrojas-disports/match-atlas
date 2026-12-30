@@ -1,0 +1,27 @@
+{
+  "version": "8.2.2",
+  "from": "8.2.1",
+  "compatible": [
+    "7.6.1",
+    "7.6.2",
+    "7.6.3",
+    "7.6.4",
+    "7.6.5",
+    "7.6.6",
+    "7.7.0",
+    "7.7.1",
+    "7.7.2",
+    "7.8.0",
+    "7.8.1",
+    "7.8.2",
+    "8.1.0",
+    "8.1.1",
+    "8.2.0"
+  ],
+  "files": {
+    "monitor.py": "f90b9a75f0779746aa21781c24366ba464a70b20b4fcce1be533b247a5b87948",
+    "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
+    "atlas.py": "287beffd1e1f1b3b3e055748c09dafe8f36b4e02343b2686396208a58a308a90"
+  },
+  "notes": "Performance adds paired calibration checks across 17 categories. New game cards show an experimental margin. Existing forecasts remain unchanged."
+}
