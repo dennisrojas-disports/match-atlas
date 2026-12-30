@@ -1,6 +1,6 @@
 {
-  "version": "7.8.1",
-  "from": "7.8.0",
+  "version": "7.8.2",
+  "from": "7.8.1",
   "compatible": [
     "7.6.1",
     "7.6.2",
@@ -10,12 +10,13 @@
     "7.6.6",
     "7.7.0",
     "7.7.1",
-    "7.7.2"
+    "7.7.2",
+    "7.8.0"
   ],
   "files": {
     "monitor.py": "f90b9a75f0779746aa21781c24366ba464a70b20b4fcce1be533b247a5b87948",
     "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
-    "atlas.py": "9bd018836e14f3f7260379306cc43bfb65311fa2e0c03613aac9d60d22086d68"
+    "atlas.py": "d42e53a7c18ec6d0bd03bf552224d585b453fbec55c1a27413db4c580871a5d7"
   },
-  "notes": "Phone access now recovers invalid mobile page links. Copy the complete private URL from Phone access on your Mac."
+  "notes": "NBA Lab now shows one forecast per game. Search teams and players, expand player projections or compare models within a matchup."
 }
