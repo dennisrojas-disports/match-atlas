@@ -1,6 +1,6 @@
 {
-  "version": "8.3.0",
-  "from": "8.2.2",
+  "version": "8.4.0",
+  "from": "8.3.0",
   "compatible": [
     "7.6.1",
     "7.6.2",
@@ -17,12 +17,13 @@
     "8.1.0",
     "8.1.1",
     "8.2.0",
-    "8.2.1"
+    "8.2.1",
+    "8.2.2"
   ],
   "files": {
     "monitor.py": "f90b9a75f0779746aa21781c24366ba464a70b20b4fcce1be533b247a5b87948",
     "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
-    "atlas.py": "f3b316a79c962f9be4230fb1d4fc08cbb4e07cd36126ce20a6d861bc1a851cb1"
+    "atlas.py": "b34d6983fdfde64ead718e4b8706eb866f4952a462d734ecf33e118aa60bf848"
   },
-  "notes": "WNBA replay uses your local archive. NBA live views now save the first fresh forecast each period for separate grading in Performance."
+  "notes": "WNBA and Division I basketball labs with pregame forecasts, player estimates and grading. Automatic monitoring now includes live NBA samples. See Performance for feed status."
 }
