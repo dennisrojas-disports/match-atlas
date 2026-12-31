@@ -1,6 +1,6 @@
 {
-  "version": "8.6.0",
-  "from": "8.5.0",
+  "version": "8.7.0",
+  "from": "8.6.0",
   "compatible": [
     "7.6.1",
     "7.6.2",
@@ -20,12 +20,13 @@
     "8.2.1",
     "8.2.2",
     "8.3.0",
-    "8.4.0"
+    "8.4.0",
+    "8.5.0"
   ],
   "files": {
     "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
     "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
-    "atlas.py": "a14857678a77d1f4a65a13e0bc530bcfb37df59f68e6ba465754225a4a8a22d3"
+    "atlas.py": "938fa2891eabf773ce2ffbd8a68369bf7a6b96b1aadc87c8cb2403eb8b297809"
   },
-  "notes": "Football Lab includes separate NFL, FBS and FCS forecasts, player thresholds and grading. Sync football once to fill older FCS schedule gaps."
+  "notes": "MLB Lab adds pregame forecasts, player probabilities, historical tests and automatic grading. Regular season and playoffs only."
 }
