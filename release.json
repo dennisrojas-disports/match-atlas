@@ -1,6 +1,6 @@
 {
-  "version": "8.10.0",
-  "from": "8.9.0",
+  "version": "8.11.0",
+  "from": "8.10.0",
   "compatible": [
     "7.6.1",
     "7.6.2",
@@ -24,12 +24,13 @@
     "8.5.0",
     "8.6.0",
     "8.7.0",
-    "8.8.0"
+    "8.8.0",
+    "8.9.0"
   ],
   "files": {
     "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
     "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
-    "atlas.py": "0dae36e511fd105f92d671a18d806d49e0ded5dfc632a828325d5205457e2c2b"
+    "atlas.py": "50baad76d99810dddab963df9dca281edc6433e5808e2fcb500ac77ce2391390"
   },
-  "notes": "Combined archive adds historical xG, score cross-checks and separate player-season totals. Enabled soccer collection downloads about 120 MB once."
+  "notes": "Prediction Lab unifies nine leagues, simplifies player props and targets a final refresh five minutes before scheduled start while monitoring runs."
 }
