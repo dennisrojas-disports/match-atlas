@@ -1,6 +1,6 @@
 {
-  "version": "8.5.0",
-  "from": "8.4.0",
+  "version": "8.6.0",
+  "from": "8.5.0",
   "compatible": [
     "7.6.1",
     "7.6.2",
@@ -19,12 +19,13 @@
     "8.2.0",
     "8.2.1",
     "8.2.2",
-    "8.3.0"
+    "8.3.0",
+    "8.4.0"
   ],
   "files": {
-    "monitor.py": "b2d9c6298649f710f653aa456bf3780f3de56afb6e28c0444fb88bc935743ee0",
+    "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
     "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
-    "atlas.py": "791d12c22117c81edfb3921688ebd6a8e6d4910cacbc33e8fd6b9fcf21e8f651"
+    "atlas.py": "a14857678a77d1f4a65a13e0bc530bcfb37df59f68e6ba465754225a4a8a22d3"
   },
-  "notes": "NHL Lab adds automatic pregame estimates, skater and goalie targets, historical comparisons and forward grading. Keep automatic monitoring enabled and sync NHL reports."
+  "notes": "Football Lab includes separate NFL, FBS and FCS forecasts, player thresholds and grading. Sync football once to fill older FCS schedule gaps."
 }
