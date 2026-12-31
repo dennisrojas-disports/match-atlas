@@ -1,0 +1,30 @@
+{
+  "version": "8.5.0",
+  "from": "8.4.0",
+  "compatible": [
+    "7.6.1",
+    "7.6.2",
+    "7.6.3",
+    "7.6.4",
+    "7.6.5",
+    "7.6.6",
+    "7.7.0",
+    "7.7.1",
+    "7.7.2",
+    "7.8.0",
+    "7.8.1",
+    "7.8.2",
+    "8.1.0",
+    "8.1.1",
+    "8.2.0",
+    "8.2.1",
+    "8.2.2",
+    "8.3.0"
+  ],
+  "files": {
+    "monitor.py": "b2d9c6298649f710f653aa456bf3780f3de56afb6e28c0444fb88bc935743ee0",
+    "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
+    "atlas.py": "791d12c22117c81edfb3921688ebd6a8e6d4910cacbc33e8fd6b9fcf21e8f651"
+  },
+  "notes": "NHL Lab adds automatic pregame estimates, skater and goalie targets, historical comparisons and forward grading. Keep automatic monitoring enabled and sync NHL reports."
+}
