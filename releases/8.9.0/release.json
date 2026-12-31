@@ -1,0 +1,34 @@
+{
+  "version": "8.9.0",
+  "from": "8.8.0",
+  "compatible": [
+    "7.6.1",
+    "7.6.2",
+    "7.6.3",
+    "7.6.4",
+    "7.6.5",
+    "7.6.6",
+    "7.7.0",
+    "7.7.1",
+    "7.7.2",
+    "7.8.0",
+    "7.8.1",
+    "7.8.2",
+    "8.1.0",
+    "8.1.1",
+    "8.2.0",
+    "8.2.1",
+    "8.2.2",
+    "8.3.0",
+    "8.4.0",
+    "8.5.0",
+    "8.6.0",
+    "8.7.0"
+  ],
+  "files": {
+    "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
+    "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
+    "atlas.py": "37774d624a0fc29acc3b9119d210bb6cdb591bf7ddee3f3d526807d1feeb6644"
+  },
+  "notes": "Soccer Data \u2192 Combined archive. Links existing games, player minutes, referees and source reports. Enabled collection adds a weekly ~230 MB download."
+}
