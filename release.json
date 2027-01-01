@@ -1,6 +1,6 @@
 {
-  "version": "8.11.0",
-  "from": "8.10.0",
+  "version": "9.0.0",
+  "from": "8.11.0",
   "compatible": [
     "7.6.1",
     "7.6.2",
@@ -25,12 +25,13 @@
     "8.6.0",
     "8.7.0",
     "8.8.0",
-    "8.9.0"
+    "8.9.0",
+    "8.10.0"
   ],
   "files": {
     "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
     "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
-    "atlas.py": "50baad76d99810dddab963df9dca281edc6433e5808e2fcb500ac77ce2391390"
+    "atlas.py": "f854a172fb64cb35b708e514b7de3086afcea9efc9ebd6d529a5ed47dd7890cf"
   },
-  "notes": "Prediction Lab unifies nine leagues, simplifies player props and targets a final refresh five minutes before scheduled start while monitoring runs."
+  "notes": "Engine reports for nine leagues, 2026 replays, FCS receiving calibration and paired early vs final monitoring with separate context trials. Leave Atlas open with monitoring enabled."
 }
