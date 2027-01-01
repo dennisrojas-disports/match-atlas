@@ -1,0 +1,38 @@
+{
+  "version": "9.1.0",
+  "from": "9.0.0",
+  "compatible": [
+    "7.6.1",
+    "7.6.2",
+    "7.6.3",
+    "7.6.4",
+    "7.6.5",
+    "7.6.6",
+    "7.7.0",
+    "7.7.1",
+    "7.7.2",
+    "7.8.0",
+    "7.8.1",
+    "7.8.2",
+    "8.1.0",
+    "8.1.1",
+    "8.2.0",
+    "8.2.1",
+    "8.2.2",
+    "8.3.0",
+    "8.4.0",
+    "8.5.0",
+    "8.6.0",
+    "8.7.0",
+    "8.8.0",
+    "8.9.0",
+    "8.10.0",
+    "8.11.0"
+  ],
+  "files": {
+    "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
+    "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
+    "atlas.py": "772802d7ae56f70915db8210bffcde7b7b38c26e747ec889c4d37c943f482bae"
+  },
+  "notes": "Soccer Lab \u00b7 archived lineups, six additional result feeds, historical fixture checks, coverage by year and experimental three-way forecasts. Enable collection in Soccer Data."
+}
