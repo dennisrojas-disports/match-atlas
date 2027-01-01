@@ -1,6 +1,6 @@
 {
-  "version": "9.1.0",
-  "from": "9.0.0",
+  "version": "9.2.0",
+  "from": "9.1.0",
   "compatible": [
     "7.6.1",
     "7.6.2",
@@ -27,12 +27,13 @@
     "8.8.0",
     "8.9.0",
     "8.10.0",
-    "8.11.0"
+    "8.11.0",
+    "9.0.0"
   ],
   "files": {
     "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
     "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
-    "atlas.py": "772802d7ae56f70915db8210bffcde7b7b38c26e747ec889c4d37c943f482bae"
+    "atlas.py": "145eb1e1499e94c5e1cd1b8a6fc249461b305cf6ae85b15a8ac2428301106ece"
   },
-  "notes": "Soccer Lab \u00b7 archived lineups, six additional result feeds, historical fixture checks, coverage by year and experimental three-way forecasts. Enable collection in Soccer Data."
+  "notes": "Soccer Lab and engine comparisons \u00b7 new soccer, D1 and FCS winner blends, NHL and D1 Men prop calibration, paired monitoring. Historical tests are not guarantees."
 }
