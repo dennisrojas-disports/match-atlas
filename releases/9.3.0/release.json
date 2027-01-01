@@ -1,0 +1,40 @@
+{
+  "version": "9.3.0",
+  "from": "9.2.0",
+  "compatible": [
+    "7.6.1",
+    "7.6.2",
+    "7.6.3",
+    "7.6.4",
+    "7.6.5",
+    "7.6.6",
+    "7.7.0",
+    "7.7.1",
+    "7.7.2",
+    "7.8.0",
+    "7.8.1",
+    "7.8.2",
+    "8.1.0",
+    "8.1.1",
+    "8.2.0",
+    "8.2.1",
+    "8.2.2",
+    "8.3.0",
+    "8.4.0",
+    "8.5.0",
+    "8.6.0",
+    "8.7.0",
+    "8.8.0",
+    "8.9.0",
+    "8.10.0",
+    "8.11.0",
+    "9.0.0",
+    "9.1.0"
+  ],
+  "files": {
+    "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
+    "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
+    "atlas.py": "a22c453df5dd0d421638669d0d1aeefe921528602ba4896f452d88da679e3afd"
+  },
+  "notes": "Refreshed navigation, scores, labs, player props, archive and reports for desktop and phone. Existing predictions and data stay intact."
+}
