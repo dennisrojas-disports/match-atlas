@@ -1,0 +1,43 @@
+{
+  "version": "10.1.0",
+  "from": "10.0.0",
+  "compatible": [
+    "7.6.1",
+    "7.6.2",
+    "7.6.3",
+    "7.6.4",
+    "7.6.5",
+    "7.6.6",
+    "7.7.0",
+    "7.7.1",
+    "7.7.2",
+    "7.8.0",
+    "7.8.1",
+    "7.8.2",
+    "8.1.0",
+    "8.1.1",
+    "8.2.0",
+    "8.2.1",
+    "8.2.2",
+    "8.3.0",
+    "8.4.0",
+    "8.5.0",
+    "8.6.0",
+    "8.7.0",
+    "8.8.0",
+    "8.9.0",
+    "8.10.0",
+    "8.11.0",
+    "9.0.0",
+    "9.1.0",
+    "9.2.0",
+    "9.3.0",
+    "9.4.0"
+  ],
+  "files": {
+    "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
+    "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
+    "atlas.py": "c9ebaa87f2ffcb83aff5171a004efb65273542379510714b29b1e6c8435b448e"
+  },
+  "notes": "Team strength trials, linked player prop checks and FCS forecast repair. Open Learning Center to compare models."
+}
