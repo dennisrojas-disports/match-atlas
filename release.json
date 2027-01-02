@@ -1,6 +1,6 @@
 {
-  "version": "10.1.0",
-  "from": "10.0.0",
+  "version": "10.2.0",
+  "from": "10.1.0",
   "compatible": [
     "7.6.1",
     "7.6.2",
@@ -32,12 +32,13 @@
     "9.1.0",
     "9.2.0",
     "9.3.0",
-    "9.4.0"
+    "9.4.0",
+    "10.0.0"
   ],
   "files": {
     "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
     "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
-    "atlas.py": "c9ebaa87f2ffcb83aff5171a004efb65273542379510714b29b1e6c8435b448e"
+    "atlas.py": "95835d2381288936061ba9c0116209375f28e9b772f08a958fef1bbc8814acc3"
   },
-  "notes": "Team strength trials, linked player prop checks and FCS forecast repair. Open Learning Center to compare models."
+  "notes": "Soccer Lab \u00b7 new soccer winner forecasts in 20 domestic competitions, explicit draw probabilities, separate market comparison and pregame grading."
 }
