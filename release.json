@@ -1,6 +1,6 @@
 {
-  "version": "9.3.0",
-  "from": "9.2.0",
+  "version": "9.4.0",
+  "from": "9.3.0",
   "compatible": [
     "7.6.1",
     "7.6.2",
@@ -29,12 +29,13 @@
     "8.10.0",
     "8.11.0",
     "9.0.0",
-    "9.1.0"
+    "9.1.0",
+    "9.2.0"
   ],
   "files": {
     "monitor.py": "a294223150fb6646ba360824c8ca25b7744519f113da5fa89586a8dec76e97fc",
     "update.py": "ddf7da53db40379488d8f030e58ecac87745bd7892a573899d4826a42eb3912b",
-    "atlas.py": "a22c453df5dd0d421638669d0d1aeefe921528602ba4896f452d88da679e3afd"
+    "atlas.py": "389d93291aa349cc979f02c8650795b75bc592dc8d0913b3f48eade0278f17d3"
   },
-  "notes": "Refreshed navigation, scores, labs, player props, archive and reports for desktop and phone. Existing predictions and data stay intact."
+  "notes": "Prediction Lab \u00b7 Prop results. Review final player forecasts, actual stats, accuracy and confidence by game date."
 }
